@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "成長ノート（実機検証用・架空データ専用）",
-  "short_name": "成長ノート",
+  "name": "たいたい（実機検証用・架空データ専用）",
+  "short_name": "たいたい",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
