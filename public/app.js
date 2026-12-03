@@ -60,6 +60,25 @@ function updateOffline() {
   else message(element('status'), 'オフライン用の準備中です');
 }
 
+async function prepareOffline() {
+  const workers = navigator.serviceWorker;
+  offlineReady = Boolean(workers.controller);
+  updateOffline();
+  try {
+    const existing = await workers.getRegistration();
+    const registration = existing || await workers.register('./sw.js', { updateViaCache: 'none' });
+    await workers.ready;
+    offlineReady = true;
+    updateOffline();
+    if (existing && navigator.onLine) await registration.update();
+    if (registration.waiting && workers.controller) {
+      element('storage-status').textContent = '更新があります。入力作業を終え、アプリの画面をすべて閉じて開き直すと切り替わります。';
+    }
+  } catch (error) {
+    if (!offlineReady) message(element('status'), 'オフライン準備ができませんでした。' + errorText(error), true);
+  }
+}
+
 async function start() {
   try {
     state = await getState();
@@ -75,14 +94,7 @@ async function start() {
     for (const id of ['timeline', 'backup', 'restore']) element(id).disabled = false;
     updateOffline();
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(async registration => {
-        await navigator.serviceWorker.ready;
-        offlineReady = true;
-        updateOffline();
-        if (registration.waiting && navigator.serviceWorker.controller) {
-          element('storage-status').textContent = '更新があります。入力作業を終え、アプリの画面をすべて閉じて開き直すと切り替わります。';
-        }
-      }).catch(error => message(element('status'), 'オフライン準備ができませんでした。' + errorText(error), true));
+      void prepareOffline();
     } else {
       message(element('status'), 'この環境ではオフライン起動に対応していません。', true);
     }
@@ -109,7 +121,7 @@ async function paintPage(job, number) {
     const viewport = pdfPage.getViewport({ scale: 1.35 });
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
-    job.render = pdfPage.render({ canvas, viewport });
+    job.render = job.renderPreviewPage(pdfPage, canvas, viewport);
     await job.render.promise;
     if (pdfJob !== job) return;
     job.page = number;
@@ -154,6 +166,7 @@ async function showPdf(id) {
     const viewer = await import('./viewer.js');
     const bytes = new Uint8Array(await job.file.arrayBuffer());
     if (pdfJob !== job) return;
+    job.renderPreviewPage = viewer.renderPreviewPage;
     job.loader = viewer.openPreview(bytes);
     job.document = await job.loader.promise;
     if (pdfJob === job) await paintPage(job, 1);
