@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#faf7ef">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>成長ノート｜実機検証用・架空データ専用</title>
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./vendor/pdf-lib.min.js" defer></script>
+  <script src="./vendor/fontkit.umd.min.js" defer></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell mast-row"><div class="brand"><span class="brand-icon" aria-hidden="true">✿</span><span>成長ノート</span></div><span class="trial">実機検証用・架空データ専用</span></div>
+  </header>
+  <main class="shell">
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="format">A4縦・左余白20 mm</p>
+        <h1>成長のあゆみ</h1>
+        <p>身長・体重のグラフ、病気の経過、写真と手紙を一冊にまとめます。</p>
+        <button class="primary" id="timeline" type="button" disabled>まとめてPDFを作る <span aria-hidden="true">→</span></button>
+        <span class="hero-status" id="timeline-status"></span>
+      </div>
+      <div class="paper" aria-hidden="true"><span>成長のあゆみ</span><div class="paper-rule"></div><div class="paper-chart"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="paper-blocks"><b></b><b></b></div><div class="paper-rule short"></div></div>
+    </section>
+    <section id="records-section" aria-labelledby="record-title">
+      <div class="section-heading"><h2 id="record-title">記録一覧</h2><p id="record-count"></p></div>
+      <p class="intro">架空の記録だけを使用します。実在する個人情報や家族写真を含むバックアップは選ばないでください。</p>
+      <ul id="records" class="records"></ul>
+    </section>
+    <section class="backup" aria-labelledby="backup-title">
+      <h2 id="backup-title">バックアップと復元</h2>
+      <p>写真と印刷状況を暗号化して「ファイル」に保存できます。復元には作成時のパスフレーズが必要です。</p>
+      <div class="actions"><button id="backup" type="button" disabled>バックアップを保存</button><button id="restore" type="button" disabled>バックアップから戻す</button></div>
+      <p id="storage-status" class="muted"></p>
+    </section>
+  </main>
+  <footer class="shell">記録はこのiPhoneのアプリ内に保存されます。機種変更前にバックアップを保存してください。</footer>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="dialog-inner">
+      <div class="section-heading"><h2 id="preview-title">PDFプレビュー</h2><button class="small" id="preview-close" type="button">閉じる</button></div>
+      <p id="preview-status" class="muted" role="status"></p>
+      <div class="paper-preview" id="paper-preview" hidden><canvas id="pdf-canvas" aria-label="PDFの表示ページ"></canvas></div>
+      <div class="page-nav" id="page-nav" hidden><button id="previous" type="button">前のページ</button><span id="page-label"></span><button id="next" type="button">次のページ</button></div>
+      <div class="actions" id="pdf-actions" hidden><button class="primary" id="pdf-share" type="button">PDFを共有・印刷</button><a id="pdf-download" class="button" download>PDFを保存</a><a id="pdf-open" class="button" target="_blank" rel="noopener">PDFを開く</a></div>
+      <p class="muted" id="pdf-instructions" hidden>共有メニューまたは開いたPDFで「プリント」を選び、用紙をA4縦に設定してください。</p>
+      <button id="printed" type="button" hidden>印刷を確認後、印刷済みにする</button>
+    </div>
+  </dialog>
+  <dialog id="backup-dialog" aria-labelledby="backup-dialog-title">
+    <div class="dialog-inner">
+      <div class="section-heading"><h2 id="backup-dialog-title"></h2><button class="small" id="backup-close" type="button">閉じる</button></div>
+      <p id="backup-instructions"></p>
+      <form id="backup-form" autocomplete="off">
+        <label for="archive-input" id="archive-label" hidden>バックアップファイル（分割時はすべて選択）</label>
+        <input id="archive-input" type="file" multiple accept=".growthbackup,application/octet-stream" hidden>
+        <label for="password">パスフレーズ</label>
+        <input id="password" type="password" autocomplete="off">
+        <div id="confirm-field"><label for="password-confirm">パスフレーズを再入力</label><input id="password-confirm" type="password" autocomplete="off"></div>
+        <button class="primary" id="backup-submit" type="submit"></button>
+      </form>
+      <p id="backup-result" role="status" aria-live="polite"></p>
+      <div id="backup-downloads" class="actions"></div>
+    </div>
+  </dialog>
+</body>
+</html>
