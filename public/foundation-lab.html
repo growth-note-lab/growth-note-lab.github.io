@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>たいたい｜架空データ専用・共通基盤試験</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="./assets/icon-192.png">
+  <script src="./vendor/pdf-lib.min.js" defer></script>
+  <script src="./vendor/fontkit.umd.min.js" defer></script>
+  <script src="./foundation/lab.js" type="module"></script>
+</head>
+<body class="shell">
+  <main>
+    <p><a href="./">試作トップに戻る</a></p>
+    <h1>共通基盤の試験</h1>
+    <p>架空データ専用。試験記録は他の記録と別に保存されます。</p>
+    <p id="lab-status" role="status"></p>
+    <ul id="lab-records"></ul>
+    <button id="lab-add" disabled>写真付きの見本を追加</button>
+    <button id="lab-edit" disabled>最新の見本を編集</button>
+    <button id="lab-print" disabled>まとめPDFを生成</button>
+    <p id="lab-pdf"></p>
+    <button id="lab-confirm" hidden>紙面を確認して印刷済みにする</button>
+    <h2>試験バックアップ</h2>
+    <p>実データを選ばないでください。パスフレーズを失うと復号できません。</p>
+    <label for="lab-password">試験用パスフレーズ（12文字以上）</label>
+    <input type="password" id="lab-password" autocomplete="off">
+    <button id="lab-export" disabled>暗号化ファイルを作る</button>
+    <p id="lab-exports"></p>
+    <label for="lab-input">復元する分割ファイルをすべて選択</label>
+    <input id="lab-input" type="file" multiple accept=".growthbackup,application/octet-stream">
+    <button id="lab-import" disabled>試験データを復元する</button>
+    <button id="lab-cancel" hidden>処理を中止</button>
+  </main>
+</body>
+</html>

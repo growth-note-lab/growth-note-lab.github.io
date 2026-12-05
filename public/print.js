@@ -53,13 +53,22 @@ export async function makePdf(snapshot, id) {
   validateSnapshot(snapshot);
   const inTimeline = id === 'timeline';
   const records = inTimeline ? [...snapshot.records].sort((a, b) => a.date.localeCompare(b.date)) : snapshot.records.filter(record => record.id === id);
+  return renderPdf(records, inTimeline, `growth-${id}.pdf`);
+}
+
+// Foundation entries already have validated fields and formatted occurrence labels.
+export function makeRecordPdf(entries) {
+  return renderPdf(entries.map(entry => ({ ...entry, text: entry.text, date: entry.dateLabel, kind: 'entry' })), entries.length > 1, 'taitai-records.pdf');
+}
+
+async function renderPdf(records, inTimeline, filename) {
   if (!records.length) throw new Error('印刷する記録がありません。');
   const { PDFDocument, PageSizes, rgb } = globalThis.PDFLib;
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(globalThis.fontkit);
   const font = await pdf.embedFont(await loadFont(), { subset: false });
   const charset = new Set(font.getCharacterSet());
-  const invalid = unsupportedCharacters(records.map(record => record.title + '\n' + record.text).join('\n'), charset);
+  const invalid = unsupportedCharacters(records.map(record => record.title + '\n' + record.text + '\n' + (record.date || '')).join('\n'), charset);
   if (invalid.length) {
     const description = invalid.slice(0, 8).map(char => `「${char}」 U+${char.codePointAt(0).toString(16).toUpperCase()}`).join('、');
     throw new Error(`PDFに表示できない文字があります（${description}）。文字欠けを防ぐため生成を中止しました。`);
@@ -90,8 +99,12 @@ export async function makePdf(snapshot, id) {
       y -= 25;
     }
     if (date) {
-      line(date.replaceAll('-', '/'), LEFT, y, 10, gray);
-      y -= 21;
+      const label = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replaceAll('-', '/') : date;
+      for (const row of wrapJapanese(label, text => font.widthOfTextAtSize(text, 10), width)) {
+        line(row, LEFT, y, 10, gray);
+        y -= 16;
+      }
+      y -= 5;
     }
     page.drawLine({ start: { x: LEFT, y }, end: { x: LEFT + width, y }, color: rule, thickness: .55 });
     y -= 25;
@@ -137,7 +150,7 @@ export async function makePdf(snapshot, id) {
     y = base - 47;
   }
 
-  async function photoGrid(photos) {
+  async function photoGrid(photos, label) {
     const gap = mm(7), cell = (width - gap) / 2, frameHeight = mm(46), rowHeight = frameHeight + 34;
     for (const [index, photo] of photos.entries()) {
       const column = index % 2;
@@ -149,7 +162,7 @@ export async function makePdf(snapshot, id) {
       const photoWidth = image.width * scale, photoHeight = image.height * scale;
       const x = LEFT + column * (cell + gap);
       page.drawImage(image, { x: x + (cell - photoWidth) / 2, y: y - photoHeight, width: photoWidth, height: photoHeight });
-      line(`見本写真 ${index + 1}`, x, y - frameHeight - 12, 9, gray);
+      line(`${label} ${index + 1}`, x, y - frameHeight - 12, 9, gray);
       if (column === 1) y -= rowHeight;
     }
   }
@@ -164,7 +177,7 @@ export async function makePdf(snapshot, id) {
       graph('体重', 'kg', record.measurements, 2);
       paragraph(record.measurements.map(([month, height, weight]) => `${month}　身長 ${height} cm　体重 ${weight} kg`).join('\n'));
     }
-    if (record.photos.length) await photoGrid(record.photos);
+    if (record.photos.length) await photoGrid(record.photos, record.kind === 'entry' ? '写真' : '見本写真');
   }
 
   const pages = pdf.getPages();
@@ -174,5 +187,5 @@ export async function makePdf(snapshot, id) {
   }
   pdf.setTitle(inTimeline ? '成長のあゆみ' : records[0].title);
   const bytes = await pdf.save();
-  return new File([bytes], `growth-${id}.pdf`, { type: 'application/pdf' });
+  return new File([bytes], filename, { type: 'application/pdf' });
 }
