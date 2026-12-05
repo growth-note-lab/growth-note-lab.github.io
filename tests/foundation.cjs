@@ -40,6 +40,10 @@ const server = createServer(async (req, res) => {
       const { getState } = await import('/storage.js');
       return (await getState()).revision;
     });
+    // The positive bulk fixture holds a source, destination, and OPFS copy at once.
+    const bulkQuota = await context.newCDPSession(page);
+    await bulkQuota.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 2500 * 1024 ** 2 });
+    assert((await bulkQuota.send('Storage.getUsageAndQuota', { origin })).overrideActive);
     const heicFixture = [...readFileSync(resolve(__dirname, 'fixtures/synthetic-64x96.heic'))];
     const results = await page.evaluate(async fixtureBytes => {
       const { ageAt, dateBounds, occurrence, formatOccurrence } = await import('/foundation/dates.js');
@@ -47,6 +51,8 @@ const server = createServer(async (req, res) => {
       const { inspectImageSource } = await import('/foundation/image-source.js');
       const { openFoundation } = await import('/foundation/database.js');
       const { exportFoundation, restoreFoundation } = await import('/foundation/backup.js');
+      const { exportVolumes, scratchDirectory, volumeParts } = await import('/foundation/volumes.js');
+      const { generateSamples } = await import('/foundation/fixtures.js');
       const { preparePrint } = await import('/foundation/printing.js');
       const { openPreview, renderPreviewPage } = await import('/viewer.js');
       const oldArchive = await import('/archive.js');
@@ -314,6 +320,92 @@ const server = createServer(async (req, res) => {
       yes(total > 32 * 1024 * 1024, 'larger than prototype');
       console.log('PASS 5 large archive: ' + JSON.stringify({ records:40, photos:120, parts:sizes.length, totalBytes:total,
         largestPart: Math.max(...sizes), exportMs: Math.round(exported-clock), restoreMs:Math.round(imported-exported), initialHeap, maxHeap }));
+      const small = await exportVolumes(clean, secret);
+      eq(small.files.length, 1, 'small backup has a single file');
+      eq((await clean.backupStatus()).last, undefined, 'generating does not confirm saved');
+      await rejects(() => clean.confirmBackup(small.snapshot), /確認/);
+      await clean.confirmBackup(small.snapshot, { confirmed:true });
+      eq((await clean.backupStatus()).changed, false, 'confirmed snapshot is current');
+      await clean.saveRecord(base);
+      eq((await clean.backupStatus()).changed, true, 'mutation marks confirmed backup stale');
+      const scratch = await scratchDirectory();
+      const staging = await clean.startRestore();
+      try {
+        const busy = await clean.runRestore(() => clean.capacityReport());
+        eq(busy.find(area => area.id === staging.id).type, 'pending', 'live restore cannot be reclaimed');
+        eq(await clean.runRestore(() => clean.discardArea({ id:staging.id, type:'abandoned' }, true)), false, 'rechecks live lock before deleting');
+        const areas = await clean.capacityReport();
+        const orphan = areas.find(area => area.id === staging.id);
+        eq(orphan.type, 'abandoned', 'stopped restore can be reclaimed');
+        await rejects(() => clean.discardArea(orphan), /確認/);
+        eq(await clean.discardArea(orphan, true), true, 'confirmed removal reclaims abandoned staging');
+        eq(await clean.discardArea(areas.find(area => area.type === 'active'), true), false, 'active cleanup denied');
+      } finally { await clean.discardRestore(staging.id); }
+      const bundleRead = (destination, input, password = secret, options) =>
+        restoreFoundation(destination, input, password, { unpack:volumeParts, ...options });
+      const unpacked = [];
+      for await (const part of volumeParts(small.files)) unpacked.push(part);
+      eq(unpacked.length > 0, true, 'inner parts exposed for legacy readers');
+      await restoreFoundation(clean, unpacked, secret);
+      eq((await clean.backupStatus()).changed, true, 'restore is a new dataset');
+      eq((await clean.describe()).counts, cleanArea.counts, 'legacy reader restored original encrypted frames');
+      const corruptLength = new Blob([small.files[0].slice(0,8), Uint8Array.of(255,255,255,255), small.files[0].slice(12)]);
+      await unchanged(() => bundleRead(empty, [corruptLength]), /容器/);
+      const tamperByte = (new Uint8Array(await small.files[0].slice(-1).arrayBuffer()))[0] ^ 255;
+      const badBundle = new Blob([small.files[0].slice(0,-1), Uint8Array.of(tamperByte)]);
+      await unchanged(() => bundleRead(empty, [badBundle]), /破損/);
+      await unchanged(() => bundleRead(empty, small.files, 'not-correct-123456'), /破損/);
+      const bundleCancel = new AbortController();
+      await unchanged(() => bundleRead(empty, small.files, secret, {
+        signal:bundleCancel.signal, onProgress:n => { if (n===2) bundleCancel.abort(); }
+      }), /AbortError/);
+      // Exercises the iPhone-oriented sync worker route using a real OPFS handle.
+      const workerDirectory = {
+        getFileHandle: async (...args) => {
+          const handle = await scratch.getFileHandle(...args);
+          Object.defineProperty(handle, 'createWritable', { value:undefined });
+          return handle;
+        },
+        removeEntry: (...args) => scratch.removeEntry(...args),
+      };
+      const workerExport = await exportVolumes(clean, secret, { directory:workerDirectory });
+      try { await bundleRead(clean, workerExport.files); }
+      finally { for (const name of workerExport.names) await scratch.removeEntry(name); }
+      console.log('PASS aggregate safety, legacy compatibility, backup confirmation, forced worker writer and guarded reclamation');
+
+      const bulk = await openFoundation('taitai-volume-bulk');
+      const bulkDest = await openFoundation('taitai-volume-bulk-dest');
+      for (const targetMB of [100, 500]) {
+        console.log('PASS bulk run started ' + targetMB + ' MB');
+        const start = performance.now();
+        await generateSamples(bulk, targetMB);
+        const created = performance.now();
+        const logical = (await bulk.capacityReport()).find(area => area.type === 'active').bytes;
+        eq(logical >= targetMB * 1000 ** 2, true, 'synthetic study reached requested data size');
+        const archive = await exportVolumes(bulk, secret, { directory:scratch, onProgress:sample });
+        const sealedAt = performance.now();
+        const sizes = archive.files.map(file => file.size);
+        eq(sizes.length, targetMB === 100 ? 1 : 2, 'user-visible file count');
+        if (sizes.length > 1) {
+          await unchanged(() => bundleRead(empty, archive.files.slice(1)), /欠落/);
+          await unchanged(() => bundleRead(empty, [archive.files[0], ...archive.files]), /重複/);
+        }
+        await bundleRead(bulkDest, [...archive.files].reverse(), secret, { onProgress:sample });
+        const restored = performance.now();
+        const result = await bulkDest.describe();
+        eq(result.counts, (await bulk.describe()).counts, 'full-size restored counts');
+        const originalRecord = (await bulk.listRecords())[0];
+        const restoredPhoto = await bulkDest.getImage('photos', originalRecord.photoIds[0]);
+        eq(await digest(restoredPhoto), await digest(await bulk.getImage('photos', originalRecord.photoIds[0])), 'image bytes intact');
+        console.log('PASS aggregate volume ' + JSON.stringify({ targetMB, logical, files:sizes, records:result.counts.records,
+          photos:result.counts.photos, generateMs:Math.round(created-start), exportMs:Math.round(sealedAt-created),
+          restoreMs:Math.round(restored-sealedAt), maxHeap }));
+        for (const name of archive.names) await scratch.removeEntry(name);
+        for (const retained of await bulkDest.listRetainedDatasets()) await bulkDest.discardRetainedDataset(retained.set, {confirmed:true});
+      }
+      bulk.close();
+      bulkDest.close();
+
       const quotaSource = await openFoundation('taitai-quota-source');
       await quotaSource.saveRecord(base, { photos:[noisyPhoto,noisyPhoto,noisyPhoto,noisyPhoto,noisyPhoto] });
       const quotaFiles = [];
@@ -339,7 +431,8 @@ const server = createServer(async (req, res) => {
     assert((await cdp.send('Storage.getUsageAndQuota',{origin})).overrideActive);
     const result = await limited.evaluate(async encodedFiles => {
       const {openFoundation}=await import('/foundation/database.js');
-      const {exportFoundation,restoreFoundation}=await import('/foundation/backup.js');
+      const {restoreFoundation}=await import('/foundation/backup.js');
+      const {volumeParts}=await import('/foundation/volumes.js');
       const db=await openFoundation('taitai-quota-stage3');
       const old=await db.saveRecord({kind:'daily',title:'元の見本',occurred:{precision:'unknown'}});
       const prior=await db.describe();
@@ -356,7 +449,12 @@ const server = createServer(async (req, res) => {
       const opened=await db.getRecord(old.id);
       const archive = encodedFiles.map(encoded => new Blob([Uint8Array.from(atob(encoded), char=>char.charCodeAt(0))]));
       let restoreFailure;
-      try { await restoreFoundation(db, archive, '架空の試験パスフレーズ-2026'); } catch (e) { restoreFailure = e.name; }
+      const wrapped = new Blob(['TTVOL001', ...archive.flatMap(file => {
+        const length = new Uint8Array(4);
+        new DataView(length.buffer).setUint32(0, file.size);
+        return [length, file];
+      })]);
+      try { await restoreFoundation(db, [wrapped], '架空の試験パスフレーズ-2026', { unpack:volumeParts }); } catch (e) { restoreFailure = e.name; }
       const restored = await db.describe();
       const staged = await db.listPendingRestores();
       db.close();
@@ -368,6 +466,12 @@ const server = createServer(async (req, res) => {
     await quota.close();
     console.log('PASS 6 browser-enforced simulated quota aborts entire save and staged restore');
 
+    const readFormal = () => page.evaluate(async () => {
+      const { openFoundation } = await import('/foundation/database.js');
+      const db = await openFoundation();
+      try { return await db.describe(); } finally { db.close(); }
+    });
+    const formalBefore = await readFormal();
     await page.goto(origin + '/foundation-lab.html');
     await page.getByRole('button',{name:'写真付きの見本を追加'}).click();
     await page.getByText('見本を保存しました。',{exact:true}).waitFor();
@@ -377,6 +481,34 @@ const server = createServer(async (req, res) => {
     });
     await page.locator('#lab-save-photo').click();
     await page.getByText('image/jpeg を端末内で変換して保存しました。',{exact:true}).waitFor();
+    await page.getByRole('img',{name:'最新の試験写真'}).waitFor();
+    await page.locator('#lab-password').fill('架空のUI試験パスフレーズ');
+    await page.locator('#lab-export').click();
+    const save = page.getByRole('link',{name:'バックアップを保存',exact:true});
+    await save.waitFor();
+    assert.match(await page.locator('#lab-backup-state').textContent(),/まだありません/);
+    const downloading = page.waitForEvent('download');
+    await save.click();
+    const downloaded = await downloading;
+    assert.match(downloaded.suggestedFilename(),/\.taitai$/);
+    const acceptDialog = () => page.once('dialog', dialog => dialog.accept());
+    acceptDialog();
+    await page.locator('#lab-saved').click();
+    await page.getByText('保存確認を記録しました。',{exact:true}).waitFor();
+    assert.match(await page.locator('#lab-backup-state').textContent(),/変更なし/);
+    await page.locator('#lab-edit').click();
+    await page.getByText('保存版を更新しました。',{exact:true}).waitFor();
+    assert.match(await page.locator('#lab-backup-state').textContent(),/変更あり/);
+    await page.locator('#lab-input').setInputFiles(await downloaded.path());
+    await page.locator('#lab-password').fill('架空のUI試験パスフレーズ');
+    acceptDialog();
+    await page.locator('#lab-import').click();
+    await page.getByText(/復元前 記録 2件、写真 2枚 ／ 復元後 記録 2件、写真 2枚/).waitFor();
+    await page.locator('#lab-capacity').click();
+    await page.getByText(/^旧データ/).waitFor();
+    assert.deepEqual(await readFormal(), formalBefore);
+    console.log('PASS lab end-to-end download, explicit save confirmation, restore counts and formal DB separation');
+
     await context.setOffline(true);
     await page.reload();
     await page.getByRole('button',{name:'まとめPDFを生成'}).click();

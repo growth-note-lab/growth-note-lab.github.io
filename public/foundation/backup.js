@@ -76,9 +76,10 @@ function decodeFrame(bytes) {
   return { kind, row: attachments.length ? { ...row, image: attachments[0], thumbnail: attachments[1] } : row };
 }
 
-export async function* exportFoundation(database, password, { framesPerPart = 8, signal } = {}) {
+export async function* exportFoundation(database, password, { framesPerPart = 8, signal, expected } = {}) {
   checkAbort(signal);
   const active = await database.describe();
+  if (expected && (expected.set !== active.set || expected.revision !== active.revision)) throw new Error('書き出し中にデータが変更されました。');
   const total = 1 + STORES.reduce((sum, kind) => sum + active.counts[kind], 0);
   if (!Number.isInteger(framesPerPart) || framesPerPart < 1 || framesPerPart > MAX_FRAMES_PER_PART || total > TOTAL_LIMIT) throw new Error('分割設定が不正です。');
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -139,12 +140,16 @@ async function parseHeader(file) {
     count: view.getUint32(49), total: view.getUint32(53) };
 }
 
-export async function restoreFoundation(database, files, password, { signal, onProgress } = {}) {
+export async function restoreFoundation(database, files, password, { signal, onProgress, unpack } = {}) {
   checkAbort(signal);
   if (!Array.isArray(files) || !files.length || files.length > TOTAL_LIMIT) throw new Error('分割ファイル数が不正です。');
   const expected = await database.describe();
+  return database.runRestore(() => restoreLocked(database, files, password, expected, { signal, onProgress, unpack }), signal);
+}
+
+async function restoreLocked(database, files, password, expected, { signal, onProgress, unpack }) {
   const parts = [];
-  for (const file of files) { checkAbort(signal); parts.push(await parseHeader(file)); }
+  for await (const file of unpack ? unpack(files, signal) : files) { checkAbort(signal); parts.push(await parseHeader(file)); }
   parts.sort((a, b) => a.part - b.part);
   const root = parts[0];
   let cursor = 0;

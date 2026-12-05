@@ -17,6 +17,9 @@
     <h1>共通基盤の試験</h1>
     <p>架空データ専用。試験記録は他の記録と別に保存されます。</p>
     <p id="lab-status" role="status"></p>
+    <h2>写真と印刷</h2>
+    <p id="lab-counts"></p>
+    <div id="lab-preview"></div>
     <ul id="lab-records"></ul>
     <button id="lab-add" disabled>写真付きの見本を追加</button>
     <label for="lab-photo">端末で撮影した架空の試験写真を選択</label>
@@ -28,16 +31,31 @@
     <button id="lab-print" disabled>まとめPDFを生成</button>
     <p id="lab-pdf"></p>
     <button id="lab-confirm" hidden>紙面を確認して印刷済みにする</button>
+    <h2>大容量の架空見本</h2>
+    <p>空き容量を確認してから作成してください。中止するまでに保存した見本は残ります。</p>
+    <label for="lab-size">見本の容量</label>
+    <select id="lab-size"><option value="100">約100 MB</option><option value="500">約500 MB</option></select>
+    <button id="lab-generate" disabled>大容量の見本を作る</button>
     <h2>試験バックアップ</h2>
+    <p id="lab-backup-state"></p>
     <p>実データを選ばないでください。パスフレーズを失うと復号できません。</p>
     <label for="lab-password">試験用パスフレーズ（12文字以上）</label>
     <input type="password" id="lab-password" autocomplete="off">
     <button id="lab-export" disabled>暗号化ファイルを作る</button>
     <p id="lab-exports"></p>
-    <label for="lab-input">復元する分割ファイルをすべて選択</label>
-    <input id="lab-input" type="file" multiple accept=".growthbackup,application/octet-stream">
+    <button id="lab-saved" hidden>全ファイルを保存先で確認した</button>
+    <button id="lab-release" hidden>作成した一時ファイルを片付ける</button>
+    <label for="lab-input">保存したバックアップファイルをすべて選択</label>
+    <input id="lab-input" type="file" multiple accept=".taitai,.growthbackup,application/octet-stream">
     <button id="lab-import" disabled>試験データを復元する</button>
     <button id="lab-cancel" hidden>処理を中止</button>
+    <h2>容量と片付け</h2>
+    <p>推定値です。端末の空き容量や復元の成功を保証しません。</p>
+    <p id="lab-restore-estimate"></p>
+    <button id="lab-capacity" disabled>容量を確認する</button>
+    <button id="lab-scratch" disabled>残った書出し用の一時ファイルを片付ける</button>
+    <button id="lab-reset" disabled>空の試験領域に切り替える</button>
+    <ul id="lab-areas"></ul>
   </main>
 </body>
 </html>

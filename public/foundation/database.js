@@ -104,7 +104,7 @@ export async function openFoundation(name = DATABASE) {
       assets.push({ id: id(), recordId, ...await prepareImage(file) });
     }
     return write(['records', 'photos', 'healthEvents'], async (stores, set) => {
-      if (input.id !== undefined && dataset !== set) throw new Error('利用中のデータが切り替わりました。');
+      if ((input.id !== undefined || dataset !== undefined) && dataset !== set) throw new Error('利用中のデータが切り替わりました。');
       const existing = await get(stores('records'), [set, recordId]);
       if (input.id !== undefined) assertVersion(existing?.deleted ? undefined : existing, expectedVersion);
       const photoIds = input.photoIds ?? existing?.photoIds ?? [];
@@ -375,6 +375,79 @@ export async function openFoundation(name = DATABASE) {
     }, signal);
   }
 
+  async function emptyLab(signal) {
+    if (name !== 'taitai-foundation-lab-v1') throw new Error('試験領域だけを切り替えられます。');
+    await transaction(['meta'], 'readwrite', async stores => {
+      const active = await current(stores);
+      await request(stores('meta').add({ set: active.set, retainedAt: stamp() }, 'retained:' + active.set));
+      await request(stores('meta').put({ set: id(), revision: id() }, 'active'));
+    }, signal);
+  }
+
+  const restoreLock = 'taitai:restore:' + name;
+  function runRestore(work, signal) {
+    return navigator.locks ? navigator.locks.request(restoreLock, { signal }, work) : work();
+  }
+
+  async function confirmBackup(snapshot, { confirmed = false } = {}) {
+    if (!confirmed) throw new Error('保存先で全ファイルを確認してください。');
+    const value = { set: identifier(snapshot.set), revision: identifier(snapshot.revision), confirmedAt: stamp() };
+    await transaction(['meta'], 'readwrite', async stores => {
+      if ((await current(stores)).set !== value.set) throw new Error('保存確認前に現用データが切り替わりました。');
+      await request(stores('meta').put(value, 'lastBackup'));
+    });
+    return value;
+  }
+
+  async function backupStatus() {
+    return transaction(['meta'], 'readonly', async stores => {
+      const active = await current(stores);
+      const last = await get(stores('meta'), 'lastBackup');
+      return { last, changed: !last || last.set !== active.set || last.revision !== active.revision };
+    });
+  }
+
+  async function capacityReport(signal) {
+    const scan = async stagingSafe => transaction(['meta', 'restoreSessions', ...STORES], 'readonly', async stores => {
+      const active = await current(stores);
+      const retained = await request(stores('meta').getAll(IDBKeyRange.bound('retained:', 'retained:\uffff')));
+      const pending = await request(stores('restoreSessions').getAll());
+      const areas = [{ id: active.set, type: 'active' },
+        ...retained.map(row => ({ id: row.set, type: 'retained', at: row.retainedAt })),
+        ...pending.map(row => ({ id: row.id, type: stagingSafe ? 'abandoned' : 'pending', at: row.createdAt }))];
+      const encoder = new TextEncoder();
+      for (const area of areas) {
+        area.bytes = 0;
+        area.records = 0;
+        area.photos = 0;
+        for (const kind of STORES) {
+          await new Promise((resolve, reject) => {
+            const req = stores(kind).openCursor(groupRange(area.id));
+            req.onerror = () => reject(req.error);
+            req.onsuccess = () => {
+              const cursor = req.result;
+              if (!cursor) return resolve();
+              const { image, thumbnail, ...metadata } = cursor.value;
+              area.bytes += (image?.size ?? 0) + (thumbnail?.size ?? 0) + encoder.encode(JSON.stringify(metadata)).byteLength;
+              if (kind === 'records' && !metadata.deleted) area.records++;
+              if (kind === 'photos') area.photos++;
+              cursor.continue();
+            };
+          });
+        }
+      }
+      return areas;
+    }, signal);
+    return navigator.locks ? navigator.locks.request(restoreLock, { ifAvailable: true }, lock => scan(Boolean(lock))) : scan(false);
+  }
+
+  async function discardArea(area, confirmed) {
+    if (confirmed !== true) throw new Error('削除する領域の確認が必要です。');
+    if (area.type === 'retained') return discardRetainedDataset(area.id, { confirmed });
+    if (area.type !== 'abandoned' || !navigator.locks) return false;
+    return navigator.locks.request(restoreLock, { ifAvailable: true }, lock => lock ? discardRestore(area.id) : false);
+  }
+
   async function listPendingRestores() {
     return transaction(['restoreSessions'], 'readonly', stores => request(stores('restoreSessions').getAll()));
   }
@@ -407,5 +480,6 @@ export async function openFoundation(name = DATABASE) {
   return { close: () => db.close(), saveRecord, deleteRecord, listRecords, getRecord, capturePrint, confirmPrint,
     printStatus, addIllustration, getPreferences, getImage, saveProfile: (input, options) => savePreferences('profiles', input, options),
     saveSettings: (input, options) => savePreferences('settings', input, options), describe, nextRow,
-    startRestore, stageRow, finishRestore, discardRestore, listPendingRestores, listRetainedDatasets, discardRetainedDataset };
+    startRestore, stageRow, finishRestore, discardRestore, listPendingRestores, listRetainedDatasets, discardRetainedDataset,
+    runRestore, confirmBackup, backupStatus, capacityReport, discardArea, emptyLab };
 }
