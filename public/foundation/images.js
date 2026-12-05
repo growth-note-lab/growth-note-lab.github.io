@@ -1,4 +1,5 @@
-import { assertSourceDimensions, inspectImageSource, jpegDimensions } from './image-source.js';
+import { assertSourceDimensions, inspectImageSource } from './image-source.js';
+import { normalizeJpeg } from './jpeg.js';
 
 export const MAIN_BYTES = 4 * 1024 * 1024;
 export const THUMB_BYTES = 512 * 1024;
@@ -66,39 +67,58 @@ export async function prepareImage(file, kind = 'photos') {
     const main = await rasterize(drawable, 2400, type);
     const thumb = await rasterize(drawable, 320, type);
     const asset = { image: main.blob, thumbnail: thumb.blob, width: main.width, height: main.height };
-    assertRaster(asset, kind);
+    if (kind === 'photos') return normalizePhoto(asset);
+    await verifyImage(asset, kind);
     return asset;
   } finally { close(); }
 }
 
-function cleanRasterDimensions(bytes, kind) {
+function cleanPngDimensions(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (kind === 'photos') {
-    if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) throw new Error('JPEGの形式が不正です。');
-    return jpegDimensions(bytes, { sanitized: true });
-  } else {
-    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
-    if (!signature.every((value, i) => bytes[i] === value)) throw new Error('PNGの形式が不正です。');
-    let dimensions;
-    for (let offset = 8; offset + 12 <= bytes.length;) {
-      const length = view.getUint32(offset);
-      const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
-      if (offset + length + 12 > bytes.length) break;
-      if (type === 'IHDR' && length === 13 && offset === 8) dimensions = [view.getUint32(offset + 8), view.getUint32(offset + 12)];
-      if (['eXIf', 'tEXt', 'zTXt', 'iTXt', 'acTL'].includes(type)) throw new Error('PNGに未処理のメタデータまたは動画が含まれます。');
-      offset += length + 12;
-      if (type === 'IEND' && offset === bytes.length && dimensions) return dimensions;
-    }
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (!signature.every((value, i) => bytes[i] === value)) throw new Error('PNGの形式が不正です。');
+  let dimensions;
+  for (let offset = 8; offset + 12 <= bytes.length;) {
+    const length = view.getUint32(offset);
+    const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+    if (offset + length + 12 > bytes.length) break;
+    if (type === 'IHDR' && length === 13 && offset === 8) dimensions = [view.getUint32(offset + 8), view.getUint32(offset + 12)];
+    if (['eXIf', 'tEXt', 'zTXt', 'iTXt', 'acTL'].includes(type)) throw new Error('PNGに未処理のメタデータまたは動画が含まれます。');
+    offset += length + 12;
+    if (type === 'IEND' && offset === bytes.length && dimensions) return dimensions;
   }
   throw new Error('画像の寸法を取得できません。');
+}
+
+function checkDimensions(asset, isThumb, width, height) {
+  if (!width || !height || (isThumb ? Math.max(width, height) > 320 :
+      width !== asset.width || height !== asset.height)) throw new Error('画像寸法が一致しません。');
+}
+
+// A normalized copy can be safely used for storage, backup, and PDF export.
+export async function normalizePhoto(asset) {
+  assertRaster(asset, 'photos');
+  const clean = { ...asset };
+  for (const field of ['image', 'thumbnail']) {
+    const { blob, width, height } = await normalizeJpeg(asset[field]);
+    checkDimensions(asset, field === 'thumbnail', width, height);
+    clean[field] = blob;
+  }
+  return clean;
 }
 
 export async function verifyImage(asset, kind) {
   assertRaster(asset, kind);
   for (const [isThumb, blob] of [[false, asset.image], [true, asset.thumbnail]]) {
-    const [width, height] = cleanRasterDimensions(new Uint8Array(await blob.arrayBuffer()), kind);
-    if (!width || !height || (isThumb ? Math.max(width, height) > 320 :
-        width !== asset.width || height !== asset.height)) throw new Error('画像寸法が一致しません。');
+    let width, height;
+    if (kind === 'photos') {
+      const result = await normalizeJpeg(blob);
+      if (result.blob !== blob) throw new Error('JPEGに未処理のメタデータがあります。');
+      ({ width, height } = result);
+    } else {
+      [width, height] = cleanPngDimensions(new Uint8Array(await blob.arrayBuffer()));
+    }
+    checkDimensions(asset, isThumb, width, height);
     const bitmap = await createImageBitmap(blob);
     try {
       if (bitmap.width !== width || bitmap.height !== height) throw new Error('画像を復号したときの寸法が一致しません。');

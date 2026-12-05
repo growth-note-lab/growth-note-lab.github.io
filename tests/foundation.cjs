@@ -45,9 +45,11 @@ const server = createServer(async (req, res) => {
     await bulkQuota.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 2500 * 1024 ** 2 });
     assert((await bulkQuota.send('Storage.getUsageAndQuota', { origin })).overrideActive);
     const heicFixture = [...readFileSync(resolve(__dirname, 'fixtures/synthetic-64x96.heic'))];
-    const results = await page.evaluate(async fixtureBytes => {
+    const legacyJpegArchive = [...readFileSync(resolve(__dirname, 'fixtures/legacy-canvas-app1.taitai'))];
+    const results = await page.evaluate(async ({ fixtureBytes, legacyJpegArchive }) => {
       const { ageAt, dateBounds, occurrence, formatOccurrence } = await import('/foundation/dates.js');
       const { prepareImage, verifyImage } = await import('/foundation/images.js');
+      const { normalizeJpeg } = await import('/foundation/jpeg.js');
       const { inspectImageSource } = await import('/foundation/image-source.js');
       const { openFoundation } = await import('/foundation/database.js');
       const { exportFoundation, restoreFoundation } = await import('/foundation/backup.js');
@@ -139,6 +141,43 @@ const server = createServer(async (req, res) => {
         yes(!decodeCalled, 'declared oversized images fail before native decoding');
       } finally { globalThis.createImageBitmap = originalDecoder; }
       console.log('PASS image review: ' + nativeHeic + '; oversized rejected before decoding');
+      const fakeMetadata = new TextEncoder().encode('Exif\0\0FICTIONAL GPS, XMP and comment');
+      const segment = marker => new Blob([Uint8Array.of(255,marker,0,fakeMetadata.length+2), fakeMetadata]);
+      const changed = new Blob([rotated.image.slice(0,2), segment(225), segment(226), segment(237),
+        rotated.image.slice(2,-2), segment(254), rotated.image.slice(-2)], { type:'image/jpeg' });
+      await rejects(() => verifyImage({ ...rotated, image:changed }, 'photos'), /メタデータ/);
+      const cleaned = await normalizeJpeg(changed);
+      const bytesFor = async blob => Array.from(new Uint8Array(await blob.arrayBuffer()));
+      eq(await bytesFor(cleaned.blob), await bytesFor(rotated.image), 'metadata removal leaves all coded pixels byte identical');
+      eq([cleaned.width, cleaned.height], [800,1200], 'normalization preserves oriented frame dimensions');
+      const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function(callback, type, quality) {
+        originalToBlob.call(this, blob => callback(new Blob([blob.slice(0,2), segment(225), blob.slice(2)],
+          { type:'image/jpeg' })), type, quality);
+      };
+      try {
+        const app1Canvas = await prepareImage(fixture);
+        await verifyImage(app1Canvas, 'photos');
+      } finally { HTMLCanvasElement.prototype.toBlob = originalToBlob; }
+      const legacyDestination = await openFoundation('taitai-test-legacy-canvas-app1');
+      const legacy = new Blob([Uint8Array.from(legacyJpegArchive)]);
+      try {
+        await restoreFoundation(legacyDestination, [legacy], 'fictional-jpeg-fixture-2026', { unpack:volumeParts });
+        const archived = await legacyDestination.listRecords();
+        eq(archived.length, 2, 'historical archive restores both records');
+        eq((await legacyDestination.describe()).counts.photos, 2, 'historical archive restores both photos');
+        const saved = await legacyDestination.getImage('photos', archived[0].photoIds[0]);
+        yes((await normalizeJpeg(saved)).blob === saved, 'restored photo already sanitized');
+        const priorLegacy = await legacyDestination.describe();
+        await rejects(() => restoreFoundation(legacyDestination, [legacy], 'wrong-fixture-passphrase', { unpack:volumeParts }), /破損/);
+        eq(await legacyDestination.describe(), priorLegacy, 'unsafe historical restore never switches active data');
+        const malformed = new Blob([rotated.image.slice(0,2), Uint8Array.of(255,225,255,255), rotated.image.slice(2)], {type:'image/jpeg'});
+        await rejects(() => normalizeJpeg(malformed), /形式/);
+        const trailing = new Blob([rotated.image, Uint8Array.of(1)], {type:'image/jpeg'});
+        await rejects(() => normalizeJpeg(trailing), /形式/);
+      } finally { legacyDestination.close(); }
+      console.log('PASS legacy WebKit-style APP1 backup, byte-identical coding, metadata at end of scans and early rejection');
+
       const artId = await db.addIllustration(transparent);
       await db.saveProfile({ id:'child', birthDate: '2023-01-15' }, { expectedRevision: (await db.describe()).revision });
       await db.saveSettings({ id:'appearance', theme:'natural', opacity:.2, headingId: artId, watermarkId: artId, showHeading:true, showWatermark:true },
@@ -419,7 +458,7 @@ const server = createServer(async (req, res) => {
       (await restoreCollision).close();
       for (const database of [db,second,empty,clean,large,largeDestination]) database.close();
       return { oldRevision:(await getState()).revision, quotaFiles };
-    }, heicFixture);
+    }, { fixtureBytes:heicFixture, legacyJpegArchive });
     assert.equal(results.oldRevision, prior);
 
     const quota = await browser.newContext();
@@ -503,7 +542,13 @@ const server = createServer(async (req, res) => {
     await page.locator('#lab-password').fill('架空のUI試験パスフレーズ');
     acceptDialog();
     await page.locator('#lab-import').click();
-    await page.getByText(/復元前 記録 2件、写真 2枚 ／ 復元後 記録 2件、写真 2枚/).waitFor();
+    await page.locator('#lab-restore-result').getByText(/復元前 記録 2件、写真 2枚 ／ 復元後 記録 2件、写真 2枚/).waitFor();
+    await page.locator('#lab-input').setInputFiles(await downloaded.path());
+    await page.locator('#lab-password').fill('誤った架空のUI試験パスフレーズ');
+    acceptDialog();
+    await page.locator('#lab-import').click();
+    await page.locator('#lab-restore-result').getByText(/復元できませんでした。.*破損/).waitFor();
+    assert.match(await page.locator('#lab-counts').textContent(), /記録 2件、写真 2枚/);
     await page.locator('#lab-capacity').click();
     await page.getByText(/^旧データ/).waitFor();
     assert.deepEqual(await readFormal(), formalBefore);
