@@ -63,3 +63,5 @@ CSPとWorkerの資材検査は意図しない通信や不完全な更新を抑�
 ## 次工程
 
 正式版の保存構造、印刷履歴、長期保存、暗号化バックアップの設計は [docs/data-design.md](docs/data-design.md) を参照してください。
+
+共通基盤の保存API、暗号化形式、復元手順、試験の実行方法は [docs/foundation.md](docs/foundation.md) を参照してください。

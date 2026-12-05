@@ -316,7 +316,10 @@ async function download(page, locator, destination) {
         await currentPage.goto(url);
         await status(currentPage, 'body', 'オフラインで使えます');
         await currentPage.waitForFunction(() => navigator.serviceWorker.controller);
-        assert.match(await currentPage.title(), /^成長ノート/);
+        const originalTitle = (await readFile(path.join(baseline, 'index.html'), 'utf8')).match(/<title>([^<]+)<\/title>/)[1];
+        assert.equal(await currentPage.title(), originalTitle);
+        const baseCache = await currentPage.evaluate(async () => (await caches.keys())[0]);
+        assert(baseCache);
         const saved = await currentPage.evaluate(async () => {
           const { getState, commitSnapshot } = await import('./storage.js');
           const current = await getState();
@@ -338,11 +341,12 @@ async function download(page, locator, destination) {
         await session.send('ServiceWorker.enable');
         await installed;
         await session.send('ServiceWorker.skipWaiting', { scopeURL: url });
-        await currentPage.waitForFunction(async () => {
+        await currentPage.waitForFunction(async oldCache => {
           const registration = await navigator.serviceWorker.getRegistration();
-          return registration.active?.state === 'activated' && !registration.waiting && (await caches.keys()).length === 1 &&
-            (await (await caches.match(new URL('index.html', location.href)))?.text())?.includes('<title>たいたい');
-        });
+          const names = await caches.keys();
+          return registration.active?.state === 'activated' && !registration.waiting && names.length === 1 &&
+            !names.includes(oldCache) && (await (await caches.match(new URL('index.html', location.href)))?.text())?.includes('<title>たいたい');
+        }, baseCache);
         await session.detach();
         await currentPage.reload();
         assert.match(await currentPage.title(), /^たいたい/);
