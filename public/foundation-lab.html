@@ -19,6 +19,11 @@
     <p id="lab-status" role="status"></p>
     <ul id="lab-records"></ul>
     <button id="lab-add" disabled>写真付きの見本を追加</button>
+    <label for="lab-photo">端末で撮影した架空の試験写真を選択</label>
+    <input id="lab-photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif">
+    <label for="lab-compatible">互換モードで同じ試験写真を選択（JPEG）</label>
+    <input id="lab-compatible" type="file" accept="image/jpeg">
+    <button id="lab-save-photo" disabled>選んだ試験写真を保存</button>
     <button id="lab-edit" disabled>最新の見本を編集</button>
     <button id="lab-print" disabled>まとめPDFを生成</button>
     <p id="lab-pdf"></p>

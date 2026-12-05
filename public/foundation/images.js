@@ -1,6 +1,7 @@
+import { assertSourceDimensions, inspectImageSource, jpegDimensions } from './image-source.js';
+
 export const MAIN_BYTES = 4 * 1024 * 1024;
 export const THUMB_BYTES = 512 * 1024;
-const ACCEPTED = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function canvasBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
@@ -32,45 +33,49 @@ async function rasterize(bitmap, max, type) {
   return result;
 }
 
-export async function prepareImage(file, kind = 'photos') {
-  if (!['photos', 'illustrations'].includes(kind) || !(file instanceof Blob) || !ACCEPTED.has(file.type) || !file.size || file.size > 24 * 1024 * 1024) {
-    throw new Error('24 MiB以下のJPEG・PNG・WebPを選んでください。');
-  }
-  const type = kind === 'photos' ? 'image/jpeg' : 'image/png';
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+async function decodeSource(file, mime) {
+  const input = file.type === mime ? file : file.slice(0, file.size, mime);
   try {
-    if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > 32_000_000) throw new Error('画像の寸法が大きすぎます。');
-    const main = await rasterize(bitmap, 2400, type);
-    const thumb = await rasterize(bitmap, 320, type);
+    const bitmap = await createImageBitmap(input, { imageOrientation: 'from-image' });
+    return { drawable: bitmap, close: () => bitmap.close() };
+  } catch (error) {
+    if (mime !== 'image/heic') throw error;
+  }
+  // Some WebKit configurations expose HEIC to HTMLImageElement but not ImageBitmap.
+  const address = URL.createObjectURL(input);
+  const element = new Image();
+  try {
+    element.src = address;
+    await element.decode();
+    return { drawable: element, close: () => URL.revokeObjectURL(address) };
+  } catch {
+    URL.revokeObjectURL(address);
+    throw new Error('この端末ではHEICを読み込めません。互換モードで同じ写真を選び直してください。');
+  }
+}
+
+export async function prepareImage(file, kind = 'photos') {
+  if (!['photos', 'illustrations'].includes(kind) || !(file instanceof Blob) || !file.size || file.size > 24 * 1024 * 1024) {
+    throw new Error('24 MiB以下のJPEG・PNG・WebP・HEICの静止画を選んでください。');
+  }
+  const mime = await inspectImageSource(file);
+  const type = kind === 'photos' ? 'image/jpeg' : 'image/png';
+  const { drawable, close } = await decodeSource(file, mime);
+  try {
+    assertSourceDimensions(drawable.width, drawable.height);
+    const main = await rasterize(drawable, 2400, type);
+    const thumb = await rasterize(drawable, 320, type);
     const asset = { image: main.blob, thumbnail: thumb.blob, width: main.width, height: main.height };
     assertRaster(asset, kind);
     return asset;
-  } finally {
-    bitmap.close();
-  }
+  } finally { close(); }
 }
 
 function cleanRasterDimensions(bytes, kind) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (kind === 'photos') {
     if (bytes[0] !== 255 || bytes[1] !== 216 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) throw new Error('JPEGの形式が不正です。');
-    let dimensions;
-    for (let offset = 2; offset + 4 <= bytes.length;) {
-      if (bytes[offset++] !== 255) break;
-      while (bytes[offset] === 255) offset++;
-      const marker = bytes[offset++];
-      if (marker === 0xda && dimensions) return dimensions;
-      if (offset + 2 > bytes.length) break;
-      const size = view.getUint16(offset);
-      if (size < 2 || offset + size > bytes.length) break;
-      if ((marker >= 0xe1 && marker <= 0xef && marker !== 0xe2 && marker !== 0xee) || marker === 0xfe) {
-        throw new Error('JPEGに未処理のメタデータがあります。');
-      }
-      if ([0xc0, 0xc1, 0xc2].includes(marker) && size >= 8) {
-        dimensions = [view.getUint16(offset + 5), view.getUint16(offset + 3)];
-      }
-      offset += size;
-    }
+    return jpegDimensions(bytes, { sanitized: true });
   } else {
     const signature = [137, 80, 78, 71, 13, 10, 26, 10];
     if (!signature.every((value, i) => bytes[i] === value)) throw new Error('PNGの形式が不正です。');

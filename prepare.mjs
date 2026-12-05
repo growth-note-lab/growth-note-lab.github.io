@@ -6,7 +6,7 @@ const vendor = JSON.parse(await readFile(new URL('./vendor-lock.json', import.me
 const cacheFiles = new Set([
   'app.js', 'app.webmanifest', 'archive.js', 'index.html', 'print.js', 'records.js',
   'foundation-lab.html',
-  ...['dates', 'images', 'model', 'database', 'backup', 'printing', 'lab'].map(name => `foundation/${name}.js`),
+  ...['dates', 'images', 'image-source', 'model', 'database', 'backup', 'printing', 'lab'].map(name => `foundation/${name}.js`),
   'storage.js', 'style.css', 'viewer.js', 'assets/icon-192.png', 'assets/icon-512.png',
   ...Array.from({ length: 5 }, (_, i) => `assets/sample-${i + 1}.jpg`),
   'vendor/fontkit.umd.min.js', 'vendor/noto-sans-jp.ttf', 'vendor/pdf-lib.min.js',

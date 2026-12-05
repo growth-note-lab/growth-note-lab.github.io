@@ -40,9 +40,11 @@ const server = createServer(async (req, res) => {
       const { getState } = await import('/storage.js');
       return (await getState()).revision;
     });
-    const results = await page.evaluate(async () => {
+    const heicFixture = [...readFileSync(resolve(__dirname, 'fixtures/synthetic-64x96.heic'))];
+    const results = await page.evaluate(async fixtureBytes => {
       const { ageAt, dateBounds, occurrence, formatOccurrence } = await import('/foundation/dates.js');
       const { prepareImage, verifyImage } = await import('/foundation/images.js');
+      const { inspectImageSource } = await import('/foundation/image-source.js');
       const { openFoundation } = await import('/foundation/database.js');
       const { exportFoundation, restoreFoundation } = await import('/foundation/backup.js');
       const { preparePrint } = await import('/foundation/printing.js');
@@ -101,6 +103,36 @@ const server = createServer(async (req, res) => {
       const sanitized = new Uint8Array(await rotated.image.arrayBuffer());
       yes(!sanitized.some((byte,i) => byte === 69 && sanitized[i+1] === 120 && sanitized[i+2] === 105 && sanitized[i+3] === 102), 'EXIF removed');
       await rejects(() => prepareImage(new Blob(['fake'], { type: 'image/svg+xml' })), /JPEG/);
+      const heic = new File([Uint8Array.from(fixtureBytes)], 'synthetic.heic', { type:'application/octet-stream' });
+      eq(await inspectImageSource(heic), 'image/heic', 'synthetic HEIC detected by bytes even without MIME');
+      let nativeHeic;
+      try {
+        const converted = await prepareImage(heic);
+        eq([converted.width, converted.height], [64, 96], 'native HEIC dimensions');
+        eq(converted.image.type, 'image/jpeg', 'native HEIC local conversion');
+        await verifyImage(converted, 'photos');
+        nativeHeic = 'decoded';
+      } catch (error) {
+        if (!error.message.includes('互換モード')) throw error;
+        nativeHeic = 'decoder-unavailable; explicit compatible-picker error';
+      }
+      const noMime = new Blob([await fixture.arrayBuffer()]);
+      eq(await inspectImageSource(noMime), 'image/jpeg', 'picker-converted JPEG with no MIME');
+      const invalidPng = new Uint8Array(await transparent.arrayBuffer());
+      new DataView(invalidPng.buffer).setUint32(16, 100000);
+      const oversized = new Blob([invalidPng], {type:'image/png'});
+      const originalDecoder = globalThis.createImageBitmap;
+      let decodeCalled = false;
+      globalThis.createImageBitmap = (...args) => {
+        decodeCalled = true;
+        return originalDecoder(...args);
+      };
+      try {
+        await rejects(() => prepareImage(oversized, 'illustrations'), /寸法/);
+        await rejects(() => verifyImage({ ...illustration, image: oversized }, 'illustrations'), /寸法/);
+        yes(!decodeCalled, 'declared oversized images fail before native decoding');
+      } finally { globalThis.createImageBitmap = originalDecoder; }
+      console.log('PASS image review: ' + nativeHeic + '; oversized rejected before decoding');
       const artId = await db.addIllustration(transparent);
       await db.saveProfile({ id:'child', birthDate: '2023-01-15' }, { expectedRevision: (await db.describe()).revision });
       await db.saveSettings({ id:'appearance', theme:'natural', opacity:.2, headingId: artId, watermarkId: artId, showHeading:true, showWatermark:true },
@@ -194,6 +226,20 @@ const server = createServer(async (req, res) => {
       await quit.next();
       await db.saveRecord({ ...base, title:'同時更新の見本' });
       await rejects(() => quit.next(), /変更|更新/);
+      const early = await openFoundation('taitai-audit-early-restore');
+      const headerRaced = {
+        ...early,
+        async describe() {
+          const previous = await early.describe();
+          await early.saveRecord({ ...base, title:'復号準備中に保存した架空記録' });
+          return previous;
+        },
+      };
+      await rejects(() => restoreFoundation(headerRaced, files, secret), /開始後に既存データが更新/);
+      eq((await early.listRecords())[0].title, '復号準備中に保存した架空記録', 'edit after initial snapshot kept');
+      eq(await early.listPendingRestores(), [], 'early conflict does not allocate staging');
+      early.close();
+      console.log('PASS initial restore revision is checked before staging');
       const restoreCollision = openFoundation('taitai-test-empty');
       let saveDuringRestore;
       await rejects(() => restoreFoundation(empty, files, secret, { onProgress(n) {
@@ -281,7 +327,7 @@ const server = createServer(async (req, res) => {
       (await restoreCollision).close();
       for (const database of [db,second,empty,clean,large,largeDestination]) database.close();
       return { oldRevision:(await getState()).revision, quotaFiles };
-    });
+    }, heicFixture);
     assert.equal(results.oldRevision, prior);
 
     const quota = await browser.newContext();
@@ -325,6 +371,12 @@ const server = createServer(async (req, res) => {
     await page.goto(origin + '/foundation-lab.html');
     await page.getByRole('button',{name:'写真付きの見本を追加'}).click();
     await page.getByText('見本を保存しました。',{exact:true}).waitFor();
+    await page.locator('#lab-compatible').setInputFiles({
+      name: 'synthetic-picker-export.jpg', mimeType: 'application/octet-stream',
+      buffer: readFileSync(root + '/assets/sample-1.jpg')
+    });
+    await page.locator('#lab-save-photo').click();
+    await page.getByText('image/jpeg を端末内で変換して保存しました。',{exact:true}).waitFor();
     await context.setOffline(true);
     await page.reload();
     await page.getByRole('button',{name:'まとめPDFを生成'}).click();

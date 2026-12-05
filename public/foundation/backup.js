@@ -132,7 +132,7 @@ async function parseHeader(file) {
     throw new Error('バックアップファイルの長さが不正です。');
   }
   const bytes = new Uint8Array(await file.slice(0, HEADER).arrayBuffer());
-  if (DECODER.decode(bytes.subarray(0, 8)) === 'GNBOOK01') throw new Error('試作バックアップは試作画面で復元してください。');
+  if (ENCODER.encode('GNBOOK01').every((byte, i) => byte === bytes[i])) throw new Error('試作バックアップは試作画面で復元してください。');
   const view = new DataView(bytes.buffer);
   if (!MAGIC.every((b, i) => b === bytes[i]) || bytes[8] !== SUITE || view.getUint32(9) !== ITERATIONS) throw new Error('バックアップの形式・暗号方式に対応していません。');
   return { file, bytes, part: view.getUint32(37), parts: view.getUint32(41), first: view.getUint32(45),
@@ -142,6 +142,7 @@ async function parseHeader(file) {
 export async function restoreFoundation(database, files, password, { signal, onProgress } = {}) {
   checkAbort(signal);
   if (!Array.isArray(files) || !files.length || files.length > TOTAL_LIMIT) throw new Error('分割ファイル数が不正です。');
+  const expected = await database.describe();
   const parts = [];
   for (const file of files) { checkAbort(signal); parts.push(await parseHeader(file)); }
   parts.sort((a, b) => a.part - b.part);
@@ -157,7 +158,7 @@ export async function restoreFoundation(database, files, password, { signal, onP
   if (cursor !== root.total || cursor > TOTAL_LIMIT) throw new Error('バックアップのフレーム件数が一致しません。');
   const key = await keyFor(password, root.bytes.subarray(13, 29));
   checkAbort(signal);
-  const session = await database.startRestore();
+  const session = await database.startRestore({ expected, signal });
   const seen = Object.fromEntries(STORES.map(kind => [kind, 0]));
   let counts;
   try {

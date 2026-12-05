@@ -323,12 +323,16 @@ export async function openFoundation(name = DATABASE) {
     });
   }
 
-  async function startRestore() {
+  async function startRestore({ expected, signal } = {}) {
     return transaction(['meta', 'restoreSessions'], 'readwrite', async stores => {
-      const session = { id: id(), base: await current(stores), createdAt: stamp(), phase: 'staging' };
+      const base = await current(stores);
+      if (expected && (expected.set !== base.set || expected.revision !== base.revision)) {
+        throw new Error('復元の開始後に既存データが更新されました。');
+      }
+      const session = { id: id(), base, createdAt: stamp(), phase: 'staging' };
       await request(stores('restoreSessions').add(session));
       return session;
-    });
+    }, signal);
   }
 
   async function stageRow(session, kind, input, signal) {

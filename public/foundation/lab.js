@@ -1,10 +1,11 @@
 import { openFoundation } from './database.js';
 import { formatOccurrence } from './dates.js';
+import { inspectImageSource } from './image-source.js';
 import { preparePrint } from './printing.js';
 import { exportFoundation, restoreFoundation } from './backup.js';
 
 const byId = id => document.getElementById('lab-' + id);
-const controls = ['add', 'edit', 'print', 'export', 'import'];
+const controls = ['add', 'save-photo', 'edit', 'print', 'export', 'import'];
 let database, job;
 const urls = new Map();
 const printed = { unprinted: '未印刷', printed: '印刷済み', reprint: '要再印刷' };
@@ -68,6 +69,20 @@ action('add', async signal => {
     occurred: { precision: 'month', date: '2026-07' } }, { photos: [await response.blob()], signal });
   await redraw();
   byId('status').textContent = '見本を保存しました。';
+});
+for (const [current, other] of [['photo', 'compatible'], ['compatible', 'photo']]) {
+  byId(current).addEventListener('change', () => { if (byId(current).files.length) byId(other).value = ''; });
+}
+action('save-photo', async signal => {
+  const selected = byId('photo').files[0] || byId('compatible').files[0];
+  if (!selected) throw new Error('架空の試験写真を選んでください。');
+  if ((await database.listRecords()).length >= 10) throw new Error('試験画面の見本は10件までです。');
+  const mime = await inspectImageSource(selected);
+  await database.saveRecord({ kind: 'daily', title: '架空の取り込み試験', body: '端末上で選んだ試験写真です。',
+    occurred: { precision: 'unknown' } }, { photos: [selected], signal });
+  byId('photo').value = byId('compatible').value = '';
+  await redraw();
+  byId('status').textContent = `${mime} を端末内で変換して保存しました。`;
 });
 action('edit', async signal => {
   const record = (await database.listRecords()).at(-1);
