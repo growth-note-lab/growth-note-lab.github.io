@@ -1,5 +1,5 @@
 import { STORES, checkAbort } from './model.js';
-import { verifyImage } from './images.js';
+import { normalizePhoto, verifyImage } from './images.js';
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder('utf-8', { fatal: true });
@@ -97,7 +97,7 @@ export async function* exportFoundation(database, password, { framesPerPart = 8,
         const row = await database.nextRow(kind, active.set, last, { revision: active.revision });
         if (!row) throw new Error('保存件数が目録と一致しません。');
         last = row.id;
-        yield encodeFrame(kind, row);
+        yield encodeFrame(kind, kind === 'photos' ? await normalizePhoto(row) : row);
       }
     }
   }
@@ -192,8 +192,9 @@ async function restoreLocked(database, files, password, expected, { signal, onPr
               STORES.reduce((sum, name) => sum + counts[name], 1) !== root.total) throw new Error('認証済み目録の形式・件数が不正です。');
           } else {
             if (!Object.hasOwn(seen, kind) || ++seen[kind] > counts[kind]) throw new Error('データ種別または件数が目録と一致しません。');
-            if (kind === 'photos' || kind === 'illustrations') await verifyImage(row, kind);
-            await database.stageRow(session, kind, row, signal);
+            const clean = kind === 'photos' ? await normalizePhoto(row) : row;
+            if (kind === 'photos' || kind === 'illustrations') await verifyImage(clean, kind);
+            await database.stageRow(session, kind, clean, signal);
           }
           onProgress?.(index + 1, root.total);
         } finally { clear.fill(0); }

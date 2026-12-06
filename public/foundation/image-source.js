@@ -9,7 +9,7 @@ export function assertSourceDimensions(width, height) {
   }
 }
 
-export function jpegDimensions(bytes, { sanitized = false } = {}) {
+export function jpegDimensions(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let dimensions;
   for (let offset = 2; offset + 4 <= bytes.length;) {
@@ -20,9 +20,6 @@ export function jpegDimensions(bytes, { sanitized = false } = {}) {
     if (offset + 2 > bytes.length) break;
     const size = view.getUint16(offset);
     if (size < 2 || offset + size > bytes.length) break;
-    if (sanitized && ((marker >= 0xe1 && marker <= 0xef && marker !== 0xe2 && marker !== 0xee) || marker === 0xfe)) {
-      throw new Error('JPEGに未処理のメタデータがあります。');
-    }
     if ([0xc0, 0xc1, 0xc2].includes(marker) && size >= 8) {
       dimensions = [view.getUint16(offset + 5), view.getUint16(offset + 3)];
     }

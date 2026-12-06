@@ -68,7 +68,11 @@ function action(name, work) {
     byId('cancel').hidden = name === 'print';
     byId('areas').replaceChildren();
     try { await work(job.signal); }
-    catch (error) { byId('status').textContent = error.name === 'QuotaExceededError' ? '容量不足です。既存データを保持しました。' : error.message; }
+    catch (error) {
+      const message = error.name === 'QuotaExceededError' ? '容量不足です。既存データを保持しました。' : error.message;
+      if (name === 'import') byId('restore-result').textContent = '復元できませんでした。' + message;
+      else byId('status').textContent = message;
+    }
     finally {
       job = undefined;
       for (const control of [...controls, 'confirm', 'saved', 'release']) byId(control).disabled = false;
@@ -197,15 +201,17 @@ byId('input').addEventListener('change', () => {
   byId('restore-estimate').textContent = files.length ? '復元の追加作業容量の目安：' + mb(restoreEstimate(files)) : '';
 });
 action('import', async signal => {
+  byId('restore-result').textContent = '';
   const files = [...byId('input').files];
   if (!files.length) throw new Error('保存したファイルを選んでください。');
   const before = await database.describe();
   if (!confirm(`${counts(before)}。復元に必要な追加容量の目安は ${mb(restoreEstimate(files))} です。検証に成功した場合だけ切り替えます。`)) return;
+  byId('restore-result').textContent = 'バックアップを検証しています…';
   await restoreFoundation(database, files, password(), { signal, unpack: volumeParts });
   byId('input').value = '';
   byId('restore-estimate').textContent = '';
   await redraw();
-  byId('status').textContent = `復元前 ${counts(before)} ／ 復元後 ${counts(await database.describe())}。`;
+  byId('restore-result').textContent = `復元前 ${counts(before)} ／ 復元後 ${counts(await database.describe())}。`;
 });
 action('generate', async signal => {
   const size = Number(byId('size').value);
