@@ -25,3 +25,7 @@ Linux版WPE WebKitの永続プロファイルで、公開版の通常・互換�
 - https://webkit.org/blog/8090/workers-at-your-service/
 
 回帰試験は `node tests/photo-flow.cjs`。PopplerのpdfinfoとpdfimagesでA4縦と埋込みJPEGのバイト一致を検査する。Linux WebKitは `TEST_WEBKIT=1` で指定し、必要なら `WEBKIT_PATH` でローカルの起動ラッパーを使う。永続プロファイルは試験終了時に消去する。
+
+## 今回の版表示
+
+トップと試験画面は同梱の app-version.js の版を表示する。制御中のService WorkerにはMessageChannelで同じビルド識別子を尋ね、版一致・版不一致・未制御・応答なしを区別する。照合は端末内で完結し、GitHub上の最新版の確認は行わない。版一致は画面とWorkerの識別子が一致していることを示す。公開済みの期待値との照合には、配信報告に記載された版番号を使う。今回は更新ボタン・強制更新・自動再読込は追加していない。

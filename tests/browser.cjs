@@ -13,6 +13,7 @@ const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascr
 const requests = [];
 let tamper = false;
 let servesUpdate = false;
+const testWorkerVersion = '0123456789abcdef0123';
 let tamperedResponses = 0;
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -24,7 +25,7 @@ const server = createServer(async (req, res) => {
   if (!filename.startsWith(servedRoot + path.sep) || req.method !== 'GET' || url.search) return res.writeHead(404).end();
   try {
     let asset = await readFile(filename);
-    if (relative === 'sw.js' && servesUpdate) asset = Buffer.from(asset.toString().replace(/const version = prefix \+ '([a-f0-9]+)'/, "const version = prefix + '$1-test-update'"));
+    if (relative === 'sw.js' && servesUpdate) asset = Buffer.from(asset.toString().replace(/const version = prefix \+ '([a-f0-9]+)'/, `const version = prefix + '${testWorkerVersion}'`));
     if (relative === 'style.css' && tamper) {
       tamperedResponses++;
       asset = Buffer.concat([asset, Buffer.from('/* tampered */')]);
@@ -59,6 +60,9 @@ async function download(page, locator, destination) {
     await page.goto(url);
     await status(page, 'body', 'オフラインで使えます');
     await page.waitForFunction(() => navigator.serviceWorker.controller);
+    const appVersion = (await readFile(path.join(root,'app-version.js'),'utf8')).match(/[a-f0-9]{20}/)[0];
+    const matching = `アプリ版 ${appVersion} ／ Service Worker版 ${appVersion} ／ 版一致`;
+    await status(page,'body',matching);
     assert.equal(await page.locator('#records li').count(), 4);
     await page.getByText('実機検証用・架空データ専用', { exact: true }).waitFor();
     assert.match(await page.title(), /^たいたい/);
@@ -251,6 +255,7 @@ async function download(page, locator, destination) {
     await context.setOffline(true);
     await page.reload();
     await status(page, 'body', 'オフラインで使用中');
+    await status(page,'body',matching);
     assert.match(await page.locator('#timeline-status').textContent(), /印刷済み/);
     await button(page, 'まとめてPDFを作る').click();
     await page.locator('#pdf-canvas:visible').waitFor();
@@ -274,11 +279,14 @@ async function download(page, locator, destination) {
     await page.evaluate(() => navigator.serviceWorker.getRegistration().then(registration => registration.update()));
     await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting);
     assert.equal((await page.evaluate(() => caches.keys())).length, originalCache.length + 1);
+    await status(page,'body',matching);
     const upgradePage = await context.newPage();
     await page.close();
     await upgradePage.goto(url);
     await status(upgradePage, 'body', 'オフラインで使えます');
-    await upgradePage.waitForFunction(async () => (await caches.keys()).every(key => key.endsWith('-test-update')));
+    await upgradePage.waitForFunction(async version => (await caches.keys()).every(key => key.endsWith(version)),testWorkerVersion);
+    await status(upgradePage,'body',`アプリ版 ${appVersion} ／ Service Worker版 ${testWorkerVersion} ／ 版不一致`);
+    console.log('PASS running app and controller version agree offline and disagree when a different controller activates');
     assert.match(await upgradePage.locator('#timeline-status').textContent(), /印刷済み/);
     await context.setOffline(true);
     await upgradePage.reload();

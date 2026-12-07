@@ -104,6 +104,7 @@ const server = createServer(async (request, response) => {
     };
 
     await page.goto(origin+'/foundation-lab.html');
+    await page.locator('#build-status').filter({ hasText:'Service Worker版 未制御 ／ 照合できません' }).waitFor();
     for (const [field,file] of [['photo','sample-1.jpg'],['compatible','sample-2.jpg']]) {
       await control(field).setInputFiles(join(root,'assets',file));
       await control('save-photo').click();
@@ -157,6 +158,15 @@ const server = createServer(async (request, response) => {
     await control('print').click();
     await control('pdf-result').filter({hasText:/PDFを生成できませんでした。記録 1 の写真 1/}).waitFor();
     assert.equal(await page.getByRole('link',{name:'A4 PDFを保存'}).count(),0);
+    const release = (await readFile(join(root,'app-version.js'),'utf8')).match(/[a-f0-9]{20}/)[0];
+    const current = page.locator('#build-status').filter({
+      hasText:`アプリ版 ${release} ／ Service Worker版 ${release} ／ 版一致`,
+    });
+    await page.goto(origin+'/index.html');
+    await current.waitFor();
+    await context.setOffline(true);
+    await page.goto(origin+'/foundation-lab.html');
+    await current.waitFor();
     assert(requests.every(([url,method,body])=>url.startsWith(origin+'/') && method==='GET' && !body));
     console.log('PASS '+(useWebKit?'WebKit':'Chromium')+' photo intake, original/legacy backup, repeated restore and 5 A4 PDFs with byte-identical JPEGs');
   } finally {

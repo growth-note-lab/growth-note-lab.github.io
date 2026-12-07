@@ -4,6 +4,12 @@ const assets = __ASSETS__;
 const scope = new URL(self.registration.scope);
 const paths = new Set(assets.map(([path]) => new URL(path, scope).href));
 
+self.addEventListener('message', event => {
+  if (event.data === 'taitai-version' && event.ports[0]) {
+    event.ports[0].postMessage(version.slice(prefix.length));
+  }
+});
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(version);
