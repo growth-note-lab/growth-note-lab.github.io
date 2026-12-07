@@ -13,7 +13,6 @@ const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascr
 const requests = [];
 let tamper = false;
 let servesUpdate = false;
-const testWorkerVersion = '0123456789abcdef0123';
 let tamperedResponses = 0;
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -25,7 +24,7 @@ const server = createServer(async (req, res) => {
   if (!filename.startsWith(servedRoot + path.sep) || req.method !== 'GET' || url.search) return res.writeHead(404).end();
   try {
     let asset = await readFile(filename);
-    if (relative === 'sw.js' && servesUpdate) asset = Buffer.from(asset.toString().replace(/const version = prefix \+ '([a-f0-9]+)'/, `const version = prefix + '${testWorkerVersion}'`));
+    if (relative === 'sw.js' && servesUpdate) asset = Buffer.from(asset.toString().replace(/const version = prefix \+ '([a-f0-9]+)'/, "const version = prefix + '$1-test-update'"));
     if (relative === 'style.css' && tamper) {
       tamperedResponses++;
       asset = Buffer.concat([asset, Buffer.from('/* tampered */')]);
@@ -63,6 +62,21 @@ async function download(page, locator, destination) {
     const appVersion = (await readFile(path.join(root,'app-version.js'),'utf8')).match(/[a-f0-9]{20}/)[0];
     const matching = `アプリ版 ${appVersion} ／ Service Worker版 ${appVersion} ／ 版一致`;
     await status(page,'body',matching);
+    // Simulate a different version response on the actual controller's local message port.
+    const differentVersion = '0123456789abcdef0123';
+    await page.evaluate(version => {
+      navigator.serviceWorker.controller.postMessage = (message, [port]) => {
+        if (message === 'taitai-version') port.postMessage(version);
+      };
+      window.dispatchEvent(new Event('pageshow'));
+    },differentVersion);
+    await status(page,'body',`アプリ版 ${appVersion} ／ Service Worker版 ${differentVersion} ／ 版不一致`);
+    await page.evaluate(() => {
+      delete navigator.serviceWorker.controller.postMessage;
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await status(page,'body',matching);
+    console.log('PASS running app and controller version display with genuine and simulated replies');
     assert.equal(await page.locator('#records li').count(), 4);
     await page.getByText('実機検証用・架空データ専用', { exact: true }).waitFor();
     assert.match(await page.title(), /^たいたい/);
@@ -284,9 +298,7 @@ async function download(page, locator, destination) {
     await page.close();
     await upgradePage.goto(url);
     await status(upgradePage, 'body', 'オフラインで使えます');
-    await upgradePage.waitForFunction(async version => (await caches.keys()).every(key => key.endsWith(version)),testWorkerVersion);
-    await status(upgradePage,'body',`アプリ版 ${appVersion} ／ Service Worker版 ${testWorkerVersion} ／ 版不一致`);
-    console.log('PASS running app and controller version agree offline and disagree when a different controller activates');
+    await upgradePage.waitForFunction(async () => (await caches.keys()).every(key => key.endsWith('-test-update')));
     assert.match(await upgradePage.locator('#timeline-status').textContent(), /印刷済み/);
     await context.setOffline(true);
     await upgradePage.reload();

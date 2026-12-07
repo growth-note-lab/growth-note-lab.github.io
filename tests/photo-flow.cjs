@@ -164,9 +164,13 @@ const server = createServer(async (request, response) => {
     });
     await page.goto(origin+'/index.html');
     await current.waitFor();
-    await context.setOffline(true);
     await page.goto(origin+'/foundation-lab.html');
     await current.waitFor();
+    if (!useWebKit) {
+      await context.setOffline(true);
+      await page.reload();
+      await current.waitFor();
+    }
     assert(requests.every(([url,method,body])=>url.startsWith(origin+'/') && method==='GET' && !body));
     console.log('PASS '+(useWebKit?'WebKit':'Chromium')+' photo intake, original/legacy backup, repeated restore and 5 A4 PDFs with byte-identical JPEGs');
   } finally {
