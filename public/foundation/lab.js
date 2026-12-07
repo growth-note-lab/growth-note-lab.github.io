@@ -71,7 +71,10 @@ function action(name, work) {
     catch (error) {
       const message = error.name === 'QuotaExceededError' ? '容量不足です。既存データを保持しました。' : error.message;
       if (name === 'import') byId('restore-result').textContent = '復元できませんでした。' + message;
-      else byId('status').textContent = message;
+      else {
+        byId('status').textContent = message;
+        if (name === 'print') byId('pdf-result').textContent = 'PDFを生成できませんでした。' + message;
+      }
     }
     finally {
       job = undefined;
@@ -119,6 +122,7 @@ action('edit', async signal => {
   byId('status').textContent = '保存版を更新しました。';
 });
 action('print', async () => {
+  byId('pdf-result').textContent = '';
   pendingPrint = undefined;
   byId('confirm').hidden = true;
   clearLinks('pdf');

@@ -25,9 +25,15 @@ export async function normalizeJpeg(blob) {
     if (++segments > 4096) throw invalid();
     if (marker === 0xd9) {
       if (!hadScan || offset !== bytes.length) throw invalid();
-      if (!keep) return { blob, width, height };
-      output.push(blob.slice(keep));
-      return { blob: new Blob(output, { type: 'image/jpeg' }), width, height };
+      if (!keep) return { blob, bytes, width, height };
+      output.push(bytes.subarray(keep));
+      const normalized = new Uint8Array(output.reduce((size, chunk) => size + chunk.length, 0));
+      let position = 0;
+      for (const chunk of output) {
+        normalized.set(chunk, position);
+        position += chunk.length;
+      }
+      return { blob: new Blob([normalized], { type: 'image/jpeg' }), bytes: normalized, width, height };
     }
     if (offset + 2 > bytes.length) throw invalid();
     const size = view.getUint16(offset);
@@ -49,7 +55,7 @@ export async function normalizeJpeg(blob) {
       }
       if (!replacement || end - start !== replacement.length ||
           !replacement.every((value, i) => value === bytes[start + i])) {
-        if (keep < start) output.push(blob.slice(keep, start));
+        if (keep < start) output.push(bytes.subarray(keep, start));
         if (replacement) output.push(replacement);
         keep = end;
       }

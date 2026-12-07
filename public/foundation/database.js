@@ -1,5 +1,5 @@
 import { compareOccurrence, dateBounds, occurrence } from './dates.js';
-import { prepareImage } from './images.js';
+import { prepareImage, verifyImage } from './images.js';
 import { STORES, checkAbort, identifier, rowValue, recordFields, eventFields } from './model.js';
 
 export const DATABASE = 'taitai-formal-v1';
@@ -353,6 +353,8 @@ export async function openFoundation(name = DATABASE) {
       let after, count = 0, row;
       while ((row = await nextRow(kind, session.id, after, { staged: true }))) {
         checkAbort(signal);
+        // Test the stored representation before making staged data visible.
+        if (kind === 'photos' || kind === 'illustrations') await verifyImage(row, kind);
         await transaction([...STORES, 'restoreSessions', 'printedVersions'], 'readwrite', async stores => {
           if ((await get(stores('restoreSessions'), session.id))?.phase !== 'validating') throw new Error('復元領域が見つかりません。');
           await checkedReferences(stores, session.id, kind, row);
