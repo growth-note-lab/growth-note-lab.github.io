@@ -155,7 +155,7 @@ async function renderPdf(records, inTimeline, filename) {
     for (const [index, photo] of photos.entries()) {
       const column = index % 2;
       if (column === 0 && y - rowHeight < BOTTOM) newPage(continuation);
-      const photoBytes = new Uint8Array(await photo.arrayBuffer());
+      const photoBytes = photo instanceof Uint8Array ? photo : new Uint8Array(await photo.arrayBuffer());
       if (!validateJpeg(photoBytes)) throw new Error(`写真 ${index + 1} をPDFに表示できません。`);
       const image = await pdf.embedJpg(photoBytes);
       const scale = Math.min(cell / image.width, frameHeight / image.height);

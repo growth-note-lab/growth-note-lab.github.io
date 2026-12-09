@@ -59,6 +59,24 @@ async function download(page, locator, destination) {
     await page.goto(url);
     await status(page, 'body', 'オフラインで使えます');
     await page.waitForFunction(() => navigator.serviceWorker.controller);
+    const appVersion = (await readFile(path.join(root,'app-version.js'),'utf8')).match(/[a-f0-9]{20}/)[0];
+    const matching = `アプリ版 ${appVersion} ／ Service Worker版 ${appVersion} ／ 版一致`;
+    await status(page,'body',matching);
+    // Simulate a different version response on the actual controller's local message port.
+    const differentVersion = '0123456789abcdef0123';
+    await page.evaluate(version => {
+      navigator.serviceWorker.controller.postMessage = (message, [port]) => {
+        if (message === 'taitai-version') port.postMessage(version);
+      };
+      window.dispatchEvent(new Event('pageshow'));
+    },differentVersion);
+    await status(page,'body',`アプリ版 ${appVersion} ／ Service Worker版 ${differentVersion} ／ 版不一致`);
+    await page.evaluate(() => {
+      delete navigator.serviceWorker.controller.postMessage;
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await status(page,'body',matching);
+    console.log('PASS running app and controller version display with genuine and simulated replies');
     assert.equal(await page.locator('#records li').count(), 4);
     await page.getByText('実機検証用・架空データ専用', { exact: true }).waitFor();
     assert.match(await page.title(), /^たいたい/);
@@ -251,6 +269,7 @@ async function download(page, locator, destination) {
     await context.setOffline(true);
     await page.reload();
     await status(page, 'body', 'オフラインで使用中');
+    await status(page,'body',matching);
     assert.match(await page.locator('#timeline-status').textContent(), /印刷済み/);
     await button(page, 'まとめてPDFを作る').click();
     await page.locator('#pdf-canvas:visible').waitFor();
@@ -274,6 +293,7 @@ async function download(page, locator, destination) {
     await page.evaluate(() => navigator.serviceWorker.getRegistration().then(registration => registration.update()));
     await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting);
     assert.equal((await page.evaluate(() => caches.keys())).length, originalCache.length + 1);
+    await status(page,'body',matching);
     const upgradePage = await context.newPage();
     await page.close();
     await upgradePage.goto(url);

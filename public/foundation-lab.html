@@ -10,11 +10,13 @@
   <script src="./vendor/pdf-lib.min.js" defer></script>
   <script src="./vendor/fontkit.umd.min.js" defer></script>
   <script src="./foundation/lab.js" type="module"></script>
+  <script type="module" src="./version-status.js"></script>
 </head>
 <body class="shell">
   <main>
     <p><a href="./">試作トップに戻る</a></p>
     <h1>共通基盤の試験</h1>
+    <p id="build-status" class="build-status" role="status">アプリ版を確認中</p>
     <p>架空データ専用。試験記録は他の記録と別に保存されます。</p>
     <p id="lab-status" role="status"></p>
     <h2>写真と印刷</h2>
@@ -29,6 +31,7 @@
     <button id="lab-save-photo" disabled>選んだ試験写真を保存</button>
     <button id="lab-edit" disabled>最新の見本を編集</button>
     <button id="lab-print" disabled>まとめPDFを生成</button>
+    <p id="lab-pdf-result" role="status" aria-atomic="true"></p>
     <p id="lab-pdf"></p>
     <button id="lab-confirm" hidden>紙面を確認して印刷済みにする</button>
     <h2>大容量の架空見本</h2>

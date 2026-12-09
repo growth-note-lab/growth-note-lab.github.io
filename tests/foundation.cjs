@@ -512,6 +512,9 @@ const server = createServer(async (req, res) => {
     });
     const formalBefore = await readFormal();
     await page.goto(origin + '/foundation-lab.html');
+    const release = readFileSync(root+'/app-version.js','utf8').match(/[a-f0-9]{20}/)[0];
+    const versionStatus = page.locator('#build-status').filter({ hasText:`アプリ版 ${release} ／ Service Worker版 ${release} ／ 版一致` });
+    await versionStatus.waitFor();
     await page.getByRole('button',{name:'写真付きの見本を追加'}).click();
     await page.getByText('見本を保存しました。',{exact:true}).waitFor();
     await page.locator('#lab-compatible').setInputFiles({
@@ -556,6 +559,7 @@ const server = createServer(async (req, res) => {
 
     await context.setOffline(true);
     await page.reload();
+    await versionStatus.waitFor();
     await page.getByRole('button',{name:'まとめPDFを生成'}).click();
     await page.getByRole('link',{name:'A4 PDFを保存'}).waitFor();
     assert.equal(await page.evaluate(async()=> (await (await import('/storage.js')).getState()).revision),prior);

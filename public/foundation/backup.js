@@ -1,5 +1,5 @@
 import { STORES, checkAbort } from './model.js';
-import { normalizePhoto, verifyImage } from './images.js';
+import { normalizePhoto } from './images.js';
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder('utf-8', { fatal: true });
@@ -193,7 +193,6 @@ async function restoreLocked(database, files, password, expected, { signal, onPr
           } else {
             if (!Object.hasOwn(seen, kind) || ++seen[kind] > counts[kind]) throw new Error('データ種別または件数が目録と一致しません。');
             const clean = kind === 'photos' ? await normalizePhoto(row) : row;
-            if (kind === 'photos' || kind === 'illustrations') await verifyImage(clean, kind);
             await database.stageRow(session, kind, clean, signal);
           }
           onProgress?.(index + 1, root.total);

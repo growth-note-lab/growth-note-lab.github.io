@@ -13,12 +13,14 @@
   <script src="./vendor/pdf-lib.min.js" defer></script>
   <script src="./vendor/fontkit.umd.min.js" defer></script>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./version-status.js"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell mast-row"><div class="brand"><span class="brand-icon" aria-hidden="true">✿</span><span>たいたい</span></div><span class="trial">実機検証用・架空データ専用</span></div>
   </header>
   <main class="shell">
+    <p id="build-status" class="build-status" role="status">アプリ版を確認中</p>
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <section class="hero">
       <div class="hero-copy">
