@@ -1,0 +1,29 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow"><title>たいたい｜身長・体重の試作</title><link rel="stylesheet" href="./growth-trial.css"><script defer src="./vendor/pdf-lib.min.js"></script><script defer src="./vendor/fontkit.umd.min.js"></script><script type="module" src="./growth-trial.js"></script></head>
+<body><main>
+<header><p>たいたい <span>iPhone試験・架空データのみ</span></p><h1>身長・体重</h1><p id="build-status" class="quiet" hidden></p><p>見本を用意しました。下のボタンでA4のグラフを作れます。</p></header>
+<section id="entry" hidden aria-hidden="true"><h2 id="form-title">測った値を記録</h2>
+<form id="form" novalidate>
+<label id="date-label" for="date">測った日</label><input id="date" type="date"><input id="month" type="month" aria-label="測った年月" hidden><input id="year" type="text" inputmode="numeric" maxlength="4" aria-label="測った年" hidden>
+<div class="pair"><div><label for="height">身長（cm）</label><input id="height" inputmode="decimal" placeholder="例：91.5"></div><div><label for="weight">体重（kg）</label><input id="weight" inputmode="decimal" placeholder="例：13.2"></div></div>
+<p class="quiet">どちらか片方だけでも記録できます。</p>
+<details id="date-options"><summary>測った日がはっきりしないとき</summary><label for="precision">測った日の詳しさ</label><select id="precision"><option value="day">年月日</option><option value="month">年月だけ</option><option value="year">年だけ</option><option value="unknown">分からない</option></select></details>
+<details id="extras"><summary>メモ・試験写真を追加（任意）</summary><label for="memo">メモ</label><textarea id="memo" maxlength="30000"></textarea><p id="attached" class="quiet"></p><label for="photos">架空の写真だけ（最大5枚）</label><input id="photos" type="file" disabled accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple></details>
+<button id="save" disabled class="primary">保存する</button><button type="button" id="cancel-edit" hidden>編集をやめる</button>
+</form><p id="entry-status" role="status" aria-live="polite"></p>
+</section>
+<section id="trends"><h2>成長グラフ</h2>
+<label class="check"><input type="checkbox" id="mono">白黒で作る</label>
+<div class="print-actions">
+<button type="button" id="print-overview" disabled class="primary">全期間のグラフだけをA4にする</button>
+<button type="button" id="print" disabled>選んだ期間の明細をA4にする</button>
+</div><div id="pdf"></div><button id="print-done" hidden>紙面を確認して印刷済みにする</button><p id="print-status" role="status"></p><label for="print-year">年ごとの明細</label><select id="print-year" disabled><option value="">日付で期間を指定</option></select>
+<div id="print-dates" class="pair"><div><label for="from">期間のはじめ</label><input id="from" type="date"></div><div><label for="to">期間のおわり</label><input id="to" type="date"></div></div>
+<p class="quiet">期間を選ぶと、グラフと明細がその期間に絞られます。測った日が確定していない記録はグラフに入れません。</p>
+<div id="graphs"></div><p id="sample-status" role="status">見本を準備しています…</p>
+</section>
+<section><h2>記録の一覧</h2><p class="quiet">一覧は全期間を表示します。</p><ul id="records"></ul></section>
+<section hidden aria-hidden="true"><details><summary>試験用バックアップと復元</summary><p class="quiet">実際の記録・写真・合言葉は使わないでください。</p><label for="pass">試験用の合言葉（12文字以上）</label><input type="password" id="pass" autocomplete="off"><p><button id="backup">暗号化バックアップを作る</button></p><div id="backups"></div>
+      <button type="button" id="release-backup" hidden>保存先を確認して一時ファイルを片付ける</button><label for="backup-input">試験ファイルを選ぶ</label><input type="file" disabled id="backup-input" multiple accept=".taitai,application/octet-stream"><p><button id="restore" disabled>試験データを復元する</button></p><p id="backup-status" role="status"></p></details></section>
+</main></body></html>
