@@ -12,7 +12,34 @@ const cacheFiles = new Set([
   'vendor/fontkit.umd.min.js', 'vendor/noto-sans-jp.ttf', 'vendor/pdf-lib.min.js',
   'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs',
 ]);
-const allowed = new Set([...cacheFiles, '.nojekyll', 'sw.js', ...Object.keys(vendor.files).map(name => 'vendor/' + name)]);
+
+// iPhone sample only. Independently pinned; excluded from the installed app version and cache.
+const trialFiles = {
+  "growth-check/assets/sample-1.jpg": "a430ae5e5ce67d2e202d3ac446564a9024a20d841c4d6d7821b2deca04357774",
+  "growth-check/foundation/backup.js": "67c16c4af30e7ad70b04ce306da7325031eb483a0d059f16386b198ac1a7149a",
+  "growth-check/foundation/database.js": "c93d94d8c74442f4818269e2de53029acba2273a16448462981176957693cd58",
+  "growth-check/foundation/dates.js": "9b83849ac55c8af09dd51f3dd2c347f9e80e19c9d4e5d8ce8bb2380d67542bbf",
+  "growth-check/foundation/image-source.js": "f65066d2681a5a0be9dd8aca776e932c11c601a7b0963b942553bc75b4adde54",
+  "growth-check/foundation/images.js": "ba0d643556c764e49dab1b417f35124b7be184e8f1cf0e1f951744de9b90ab3e",
+  "growth-check/foundation/jpeg.js": "352504d4e680ae6d82387ffde3bd122719de480616d99acff40e1a65b76ed1a7",
+  "growth-check/foundation/model.js": "9b7fe6783b5719dc4a03f3740846c3738bc9864fbb2546ab9101886367a9a463",
+  "growth-check/foundation/volume-writer.js": "61772734cc378be6801e3d0fe2d56c6909311cebe4cc02367ebc83f27661c8e4",
+  "growth-check/foundation/volumes.js": "43445f9c6b1deea515511afcd73951d1281e9d17dbac1e33d7cb3be86de66ac2",
+  "growth-check/growth-series.js": "eb552c9e45740b46d98c4a9c915d5455228c17db2a88e98d48e50480867a39bf",
+  "growth-check/growth-trial.css": "702303c044dea271c727e651b97ac8daf9103b93189ef2ae160acd6e48b60e95",
+  "growth-check/growth-trial.js": "50ad32381282036928bea6bd1d3276d6f6ff35098b6a7eb4682ec7bc66c809aa",
+  "growth-check/index.html": "6ebb98dbc15b659f50bde89bc402801b5e66c0e915bcf09c4a08fc331db95779",
+  "growth-check/print.js": "45363adc2ed6ba4d03511dac5c4e7c18dd735b7c51769a7771ce601d8a7ebd90",
+  "growth-check/records.js": "f34d5fa6cfc3437956b7fae77ffc45730ee1c269881c8de7aeb430548688bf78",
+  "growth-check/sw.js": "d997388f799e9767064b9493cbd790f52a9f19fe3701771b59a75098bef1d26e",
+  "growth-check/vendor/NotoSansJP-OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+  "growth-check/vendor/fontkit-LICENSE": "cf22b8198f0886a8d4626121579114f23141070e1fceab02ab3c1c361e163440",
+  "growth-check/vendor/fontkit.umd.min.js": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
+  "growth-check/vendor/noto-sans-jp.ttf": "ec7f2a1d1ec1079939b00fa6a753a443abd27631b4c185351f11f05955b05f96",
+  "growth-check/vendor/pdf-lib-LICENSE.md": "f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb",
+  "growth-check/vendor/pdf-lib.min.js": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f"
+};
+const allowed = new Set([...cacheFiles, ...Object.keys(trialFiles), '.nojekyll', 'sw.js', ...Object.keys(vendor.files).map(name => 'vendor/' + name)]);
 const tree = new Map();
 
 async function list(prefix = '') {
@@ -36,6 +63,9 @@ for (const [name, entry] of Object.entries(vendor.files)) {
   if (createHash('sha256').update(tree.get('vendor/' + name)).digest('hex') !== entry.sha256) {
     throw new Error(`同梱資材のハッシュが一致しません: ${name}`);
   }
+}
+for (const [name, hash] of Object.entries(trialFiles)) {
+  if (createHash('sha256').update(tree.get(name)).digest('hex') !== hash) throw new Error('iPhone試験用ファイルが一致しません: ' + name);
 }
 const template = await readFile(new URL('./sw-template.js', import.meta.url), 'utf8');
 const integrity = name => 'sha256-' + createHash('sha256').update(tree.get(name)).digest('base64');
