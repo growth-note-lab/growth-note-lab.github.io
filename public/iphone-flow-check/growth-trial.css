@@ -1,0 +1,19 @@
+:root{color-scheme:light;font:16px/1.5 system-ui,sans-serif;color:#243c34;background:#f8f5ed;--line:#c6d3c8;--soft:#eff2e8;--green:#245944}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0} main{max-width:690px;margin:auto;padding:16px 14px 48px}
+header,section{border:1px solid var(--line);border-radius:19px;background:white;padding:18px;margin-bottom:13px}
+header{background:#e6ede0}header p{margin:.25rem 0}header span{display:inline-block;margin-left:10px;font-size:12px;font-weight:700;color:#3c584e}
+h1,h2,h3{line-height:1.22;margin:.15em 0 .55em}h1{font-size:33px}h2{font-size:22px}h3{font-size:17px}
+label{display:block;font-weight:700;margin-top:9px}
+input:not([type=checkbox]),textarea,select{width:100%;max-width:100%;min-width:0;height:auto;min-height:44px;border:1px solid #9bafa1;border-radius:9px;padding:7px;color:inherit;background:#fff;font:inherit}
+textarea{min-height:65px} .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pair input[type=date]{font-size:clamp(12px,4vw,16px)}
+button,a.button,summary{min-height:44px;color:var(--green);font:inherit;font-weight:700;cursor:pointer}
+button,a.button{background:#fff;border:1px solid #9bafa1;border-radius:9px;padding:8px 12px;margin:5px 4px 5px 0}.primary{background:var(--green);color:#fff}
+a.button{display:inline-flex;align-items:center;text-decoration:none}button:disabled{opacity:.55}
+summary{padding:8px 0}details{margin:.4em 0} .quiet{color:#4b6358;font-size:14px}.check{display:inline-flex;gap:.4em;align-items:center;font-weight:500} .check input{width:20px;height:20px}
+.chart{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}.chart svg{display:block;width:100%;height:auto}
+ul{padding:0;list-style:none} li{border-radius:12px;background:var(--soft);padding:10px;margin:7px 0;overflow-wrap:anywhere}
+li p{margin:.2em 0;white-space:pre-wrap} li img{width:72px;height:66px;object-fit:contain;margin:4px 4px 0 0;background:#fff;border-radius:6px}
+[role=status]:empty{display:none}:focus-visible{outline:3px solid #136b54;outline-offset:2px}
+
+.print-actions{display:grid;gap:8px;margin:9px 0}.print-actions button{margin:0;width:100%}

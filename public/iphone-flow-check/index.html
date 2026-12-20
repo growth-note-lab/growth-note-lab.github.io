@@ -1,0 +1,35 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow"><title>たいたい｜身長・体重の試作</title><link rel="stylesheet" href="./growth-trial.css"><script defer src="./vendor/pdf-lib.min.js"></script><script defer src="./vendor/fontkit.umd.min.js"></script><script type="module" src="./growth-trial.js"></script></head>
+<body><main>
+<header><p>たいたい <span>iPhone実機試験・架空データのみ</span></p><h1>身長・体重の記録</h1><p id="build-status" class="quiet" hidden></p><p>写真は見本だけです。ご家族の記録は開きません。</p><p id="role-label" role="status"></p><p><a id="station-link" href="?station=restore">復元先を開く</a></p></header><section id="entry"><h2 id="form-title">測った値を記録</h2>
+<form id="form" novalidate>
+<label for="fixture">入力する見本</label><select id="fixture"><option value="first">2025年5月6日・身長 91.5 cm</option><option value="second">2026年4月5日・体重 13.2 kg</option></select>
+<label class="check"><input id="sample-photo" type="checkbox" checked>見本の写真を付ける（風景の絵）</label>
+<p class="quiet">身長か体重の片方だけでも記録できるか試します。</p><button id="save" disabled class="primary">保存する</button>
+</form><p id="entry-status" role="status" aria-live="polite"></p>
+</section>
+<section id="trends"><h2>成長グラフ</h2>
+<label class="check"><input type="checkbox" id="mono">白黒で作る</label>
+<div class="print-actions">
+<button type="button" id="print-overview" disabled class="primary">全期間のグラフだけをA4にする</button>
+<button type="button" id="print" disabled>選んだ期間の明細をA4にする</button>
+</div><div id="pdf"></div><button id="print-done" hidden>紙面を確認して印刷済みにする</button><p id="print-status" role="status"></p><label for="print-year">年ごとの明細</label><select id="print-year" disabled><option value="">日付で期間を指定</option></select>
+<div id="print-dates" class="pair"><div><label for="from">期間のはじめ</label><input id="from" type="date"></div><div><label for="to">期間のおわり</label><input id="to" type="date"></div></div>
+<p class="quiet">期間を選ぶと、グラフと明細がその期間に絞られます。測った日が確定していない記録はグラフに入れません。</p>
+<div id="graphs"></div><p id="sample-status" role="status">試験用の保存場所を開いています…</p>
+</section>
+<section><h2>記録の一覧</h2><p class="quiet">一覧は全期間を表示します。</p><ul id="records"></ul></section>
+
+<section id="archive"><details><summary>バックアップと復元</summary>
+<p class="quiet">この試作で作った架空データのファイルだけを使ってください。合言葉はファイルとは別に保管します。</p>
+<label for="pass">試験用の合言葉（12文字以上）</label>
+<input type="password" id="pass" autocomplete="off" autocapitalize="none" spellcheck="false">
+<div id="backup-section"><p><button id="backup" type="button" disabled>暗号化バックアップを作る</button></p><div id="backups"></div>
+<button type="button" id="release-backup" hidden>保存先を確認して一時ファイルを片付ける</button>
+</div><div id="restore-section"><label for="backup-input">この試験で保存したバックアップを選ぶ</label>
+<input type="file" id="backup-input" accept=".taitai,application/octet-stream">
+<button id="restore" type="button" disabled>試験データを復元する</button>
+<button id="restore-cancel" type="button" hidden>復元を中止する</button>
+</div><p id="backup-status" role="status"></p>
+</details></section></main></body></html>
