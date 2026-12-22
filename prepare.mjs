@@ -91,6 +91,36 @@ Object.assign(trialFiles, {
   "iphone-flow-check/vendor/pdf-lib-LICENSE.md": "f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb",
   "iphone-flow-check/vendor/pdf-lib.min.js": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f"
 });
+Object.assign(trialFiles, {
+  "paired-check/archive.js": "e84d09366e28ba0c5069551dd109243c9bbe8de8d43e4c897d6c57abb803d574",
+  "paired-check/assets/icon-192.png": "3945cfc0fa228e5dfca7edacb4c3a433561d7738ec32ac6c7ac4f1776da94346",
+  "paired-check/assets/icon-512.png": "4060a02e5b0403ae9122d0c59700f2296cd318a0156d18f7b9490ec2482b6ff0",
+  "paired-check/assets/sample-1.jpg": "a430ae5e5ce67d2e202d3ac446564a9024a20d841c4d6d7821b2deca04357774",
+  "paired-check/assets/sample-2.jpg": "934babf8bcb6f3e800c02dbdc33b697fae3bb219d68db40b1c741489bfca600f",
+  "paired-check/assets/sample-3.jpg": "22bcbef0750e09ff513717b2560c8ed5025d4f3934da6111de3a7177d055c54d",
+  "paired-check/assets/sample-4.jpg": "5ff7a478ea12a3b25e301ad8abecc01b020321ec63cf8a42127183c5858fc732",
+  "paired-check/assets/sample-5.jpg": "7d9361e8adda46e2d15955f81ae96e751e148fde571c6f18563f758188ea8ca6",
+  "paired-check/backup-route.js": "7dc927dcb579d4926d1a0c736b668e3d44e7c63624bd9a9154dcbc755b60f8ab",
+  "paired-check/foundation/backup.js": "f32154fdfd21c0d953a1a5bc85d95c7a94400e418338737cbf47856fff142055",
+  "paired-check/foundation/database.js": "fa635d715571a26359350b4e66820c50304f3d0c00a201411599bea1ab0b3d74",
+  "paired-check/foundation/dates.js": "9b83849ac55c8af09dd51f3dd2c347f9e80e19c9d4e5d8ce8bb2380d67542bbf",
+  "paired-check/foundation/fixtures.js": "1e00cc5a6dcf7d9da64780dccaeab6b990d8df1e3f9c2f91a9943908c3088695",
+  "paired-check/foundation/image-source.js": "f65066d2681a5a0be9dd8aca776e932c11c601a7b0963b942553bc75b4adde54",
+  "paired-check/foundation/images.js": "ba0d643556c764e49dab1b417f35124b7be184e8f1cf0e1f951744de9b90ab3e",
+  "paired-check/foundation/jpeg.js": "352504d4e680ae6d82387ffde3bd122719de480616d99acff40e1a65b76ed1a7",
+  "paired-check/foundation/lab.js": "33b40ccbe425d621af7d83f6a7d37346ace6c4683b7634406350dc0e56552d6d",
+  "paired-check/foundation/model.js": "9b7fe6783b5719dc4a03f3740846c3738bc9864fbb2546ab9101886367a9a463",
+  "paired-check/foundation/printing.js": "59efa0bb8ce09336994ab4f549f7b3aac4ab7209c701dd08660b32fbfc324ead",
+  "paired-check/foundation/volume-writer.js": "61772734cc378be6801e3d0fe2d56c6909311cebe4cc02367ebc83f27661c8e4",
+  "paired-check/foundation/volumes.js": "bc35888318eb644e929bf5f3a5a4040ae197a5dfb5663d99bcd8fce55936f69a",
+  "paired-check/index.html": "7464c827df3fdd1842e34bb1ce899595e2867202e1ee251a2d6c1c512e0c34f6",
+  "paired-check/paired-backup.js": "149b035b713680faced2924abef151a4fd96aae0373504083a6382c92308df6f",
+  "paired-check/paired-ui.js": "3295301b7e14cb6dfd119bf6ba8c3ddadb019ba0b026639123d3a20dd1d0624a",
+  "paired-check/records.js": "f34d5fa6cfc3437956b7fae77ffc45730ee1c269881c8de7aeb430548688bf78",
+  "paired-check/storage.js": "c71ca8c2a05fbe8a2a81272b1fea90b98f05ee3f29314a71cc547fc7e30050b2",
+  "paired-check/style.css": "640b98382d2432150b5462a9aee1351226cce26398b727d1ff824e7aa9bf76cc",
+  "paired-check/trial-init.js": "2d7ece13fb0c11c15a571fa56313241a8c8ad1a78706ed84c8fb6fbda4501657"
+});
 const allowed = new Set([...cacheFiles, ...Object.keys(trialFiles), '.nojekyll', 'sw.js', ...Object.keys(vendor.files).map(name => 'vendor/' + name)]);
 const tree = new Map();
 
