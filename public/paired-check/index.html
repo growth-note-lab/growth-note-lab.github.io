@@ -1,0 +1,9 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>たいたい | 分割バックアップ試験</title><link rel="stylesheet" href="./style.css"><script type="module" src="./paired-ui.js"></script></head>
+<body><main class="shell"><section class="backup"><h1>たいたい<br>分割バックアップ試験</h1><p>iPhoneの試験専用です。見本の絵と架空の記録だけを使用します。ご家族のファイルは選ばないでください。合言葉は試験専用のものを自動で使用します。</p>
+<p><a href="./" class="button">① 見本を保存する画面</a> <a href="?mode=restore" class="button">② 復元先を開く</a></p>
+<h2 id="trial-heading"></h2><p id="trial-summary" role="status">試験の準備をしています…</p><img id="trial-photo" width="160" alt="見本の風景の絵" hidden>
+<div id="source-panel"><p>見本を2つのファイルに分けます。2つとも「このiPhone内」の同じフォルダへ保存してください。</p><button id="pair-make" disabled>まとめバックアップを作る</button><div id="pair-result"></div></div>
+<div id="target-panel" hidden><label for="pair-file">保存した試験ファイル2つを選択（複数選択）</label><input id="pair-file" type="file" multiple accept=".taitaiset,application/octet-stream"><p id="selection-status" role="status">まだ試験ファイルは選択されていません。</p><p><button id="pair-restore" disabled>すべての記録を復元する</button></p></div>
+<button id="pair-cancel" hidden>中止する</button>
+<input id="pair-pass" hidden><input id="pair-again" hidden><p id="pair-status" role="status" aria-live="polite"></p>
+</section></main></body></html>
