@@ -121,6 +121,53 @@ Object.assign(trialFiles, {
   "paired-check/style.css": "640b98382d2432150b5462a9aee1351226cce26398b727d1ff824e7aa9bf76cc",
   "paired-check/trial-init.js": "2d7ece13fb0c11c15a571fa56313241a8c8ad1a78706ed84c8fb6fbda4501657"
 });
+// Independently pinned synthetic-only integrated iPhone test. Not part of the installed app cache.
+Object.assign(trialFiles, {
+  "unified-check/app-version.js": "4decc5fc8117818f28e44992944997c41e912daaf5be0a27bc18a21c46a3f751",
+  "unified-check/app.webmanifest": "dbcad36a8b2103edd50e8399b6635288f9cad63fb7aaab61b65389ef11d6654e",
+  "unified-check/appearance.js": "c758110542ecfc1a45b69acb846375efbfd9345733b9ee53ccccc8fa73db5680",
+  "unified-check/assets/icon-192.png": "3945cfc0fa228e5dfca7edacb4c3a433561d7738ec32ac6c7ac4f1776da94346",
+  "unified-check/assets/icon-512.png": "4060a02e5b0403ae9122d0c59700f2296cd318a0156d18f7b9490ec2482b6ff0",
+  "unified-check/assets/sample-1.jpg": "a430ae5e5ce67d2e202d3ac446564a9024a20d841c4d6d7821b2deca04357774",
+  "unified-check/category-fields.js": "83ba23e37c1b08aca87bbad013aa0d09946dce61576af0bea84caa2ee36d291f",
+  "unified-check/foundation/backup.js": "686632ef1a32e675e53ac4f20db9638420bb28ce4252f3821c8081f2757544e0",
+  "unified-check/foundation/database.js": "0c0a5ab7bc428f20357806a078169e530788c4c6765262babcc2adb5e427af1a",
+  "unified-check/foundation/dates.js": "9b83849ac55c8af09dd51f3dd2c347f9e80e19c9d4e5d8ce8bb2380d67542bbf",
+  "unified-check/foundation/image-source.js": "f65066d2681a5a0be9dd8aca776e932c11c601a7b0963b942553bc75b4adde54",
+  "unified-check/foundation/images.js": "bfb45a0aae9b481f58e886ea53ad53fb0f161236a423919220642256128c9bf0",
+  "unified-check/foundation/jpeg.js": "352504d4e680ae6d82387ffde3bd122719de480616d99acff40e1a65b76ed1a7",
+  "unified-check/foundation/model.js": "af2e0e3c9202496486b61fc47cbb8dea2f7db09e569f6d77399d182621ce3070",
+  "unified-check/foundation/volume-writer.js": "61772734cc378be6801e3d0fe2d56c6909311cebe4cc02367ebc83f27661c8e4",
+  "unified-check/foundation/volumes.js": "7e0fd67b71521ea65b3758eafd51fdb0209616aaf39a98f09f38e85db751a916",
+  "unified-check/illness-timeline.js": "e332c05dd5e70d23f6d4789e88669533f9a0e425bdf79291d8b22a5091544f5b",
+  "unified-check/index.html": "e398edc8ff1f4e955e9319bd593aede435569632c6d650be1e800064e77f5891",
+  "unified-check/offline-register.js": "8c0eafb838d720fc04af242ddb619af8950fab692e14a5494ecab2e6cd31b25e",
+  "unified-check/paper-preview.js": "a0807333115163486f32053eb2ebb30bc90558820aaacaa153595807ea396c73",
+  "unified-check/photo-keeper.js": "7b5313e52e6e710251c19c9b1e6ed719b28e1297573771ed637074372c006531",
+  "unified-check/print.js": "d46b3cc2fd6cde6aa60aa2c64a820778d263565f117e00c90f24adbfccc84d23",
+  "unified-check/private-growth/growth-series.js": "eb552c9e45740b46d98c4a9c915d5455228c17db2a88e98d48e50480867a39bf",
+  "unified-check/private-growth/print.js": "f433a685928fee6765c35b2f368fb97be887f7f36ba31da487fa5fd64314f2e3",
+  "unified-check/private-growth/records.js": "f34d5fa6cfc3437956b7fae77ffc45730ee1c269881c8de7aeb430548688bf78",
+  "unified-check/private-growth/vendor/noto-sans-jp.ttf": "ec7f2a1d1ec1079939b00fa6a753a443abd27631b4c185351f11f05955b05f96",
+  "unified-check/records-home.css": "91c25114d9b324da7f5f9379f3ef41d90b5b881575226da29abaa5370a4ed615",
+  "unified-check/records-home.html": "e398edc8ff1f4e955e9319bd593aede435569632c6d650be1e800064e77f5891",
+  "unified-check/records-home.js": "e994dc94b946369a66620d3dc4dc8ef0a3eb6a9b2dfbd3f3e5a4f56f1a439383",
+  "unified-check/records.js": "f34d5fa6cfc3437956b7fae77ffc45730ee1c269881c8de7aeb430548688bf78",
+  "unified-check/style.css": "640b98382d2432150b5462a9aee1351226cce26398b727d1ff824e7aa9bf76cc",
+  "unified-check/sw.js": "4c89617407e1eb030f40e189412f8bc4cdfc2e30995723c8b9fc0a5c9cc4ef4b",
+  "unified-check/unified-print.js": "3efb7c232d7179af4333a3e175d9b9590f703ab0415e7c429022e16e59797ec0",
+  "unified-check/vendor/NotoSansJP-OFL.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+  "unified-check/vendor/fontkit-LICENSE": "cf22b8198f0886a8d4626121579114f23141070e1fceab02ab3c1c361e163440",
+  "unified-check/vendor/fontkit.umd.min.js": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
+  "unified-check/vendor/noto-sans-jp.ttf": "ec7f2a1d1ec1079939b00fa6a753a443abd27631b4c185351f11f05955b05f96",
+  "unified-check/vendor/pdf-lib-LICENSE.md": "f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb",
+  "unified-check/vendor/pdf-lib.min.js": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
+  "unified-check/vendor/pdf.min.mjs": "522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42",
+  "unified-check/vendor/pdf.worker.min.mjs": "b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31",
+  "unified-check/vendor/pdfjs-LICENSE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+  "unified-check/version-status.js": "2ca7fd8be327b854d8d727e7302fef31ddba10f1520030b4ea19154cb6654028",
+  "unified-check/viewer.js": "199c5f44c44f2bfeceb7cdcb8c47149ac546ad7e5e3f06f7c6c9680ad9e5bb7a"
+} );
 const allowed = new Set([...cacheFiles, ...Object.keys(trialFiles), '.nojekyll', 'sw.js', ...Object.keys(vendor.files).map(name => 'vendor/' + name)]);
 const tree = new Map();
 
